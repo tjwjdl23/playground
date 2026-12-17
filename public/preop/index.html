@@ -1267,7 +1267,10 @@ textarea.note { min-height: 34px; line-height: 1.55; resize: vertical; display: 
 #draftFoot.todo { color: var(--op); font-weight: 600; }
 </style>
 <style>#filebar, #screen-start, [onclick^="openPatientForm"], #btnXlsx {display:none!important}
-#contest{position:sticky;top:0;z-index:24;background:#fff;box-shadow:0 1px 0 #ced8df;line-height:1.45;font-size:13px}
+:root{--frame:5px solid #ffcd20;--guide-height:0px;scroll-padding-top:calc(var(--guide-height) + 10px);scroll-padding-bottom:12px}
+/* 실제 조작 영역의 테두리는 클릭을 가로채지 않고 팝업보다 아래에 놓인다. */
+body::after{content:"";position:fixed;inset:0;border:var(--frame);border-top:0;pointer-events:none;z-index:23}
+#contest{position:sticky;top:0;z-index:24;background:#fff;border-bottom:var(--frame);line-height:1.45;font-size:13px}
 #contest .bar{display:flex;align-items:center;gap:12px;background:#132c41;color:#fff;padding:8px 16px}
 #contest strong{font-size:17px;letter-spacing:-.4px;display:flex;gap:9px;align-items:center}
 #contest svg{width:29px;height:25px;color:#73ead3}
@@ -1283,6 +1286,24 @@ textarea.note { min-height: 34px; line-height: 1.55; resize: vertical; display: 
 #contest #next-demo,.demoResult button{background:#006957;color:white}
 #contest #next-demo{margin-left:auto;white-space:nowrap}
 #contest .step{font-size:11px;letter-spacing:.6px;color:#006658;font-weight:750}
+#contest .demoNote{display:flex;align-items:center;gap:8px;background:#fff7d8;border-top:1px solid #f2e3a6;color:#4b390e;padding:4px 16px;word-break:keep-all}
+#contest .demoNote svg{width:20px;height:20px;flex:none;color:#795100}
+#demoNotice b{margin-right:4px}
+#contest #toggleGuide{display:flex;align-items:center;gap:8px;white-space:nowrap;margin-left:auto;padding:4px 8px;font-size:12px}
+#toggleGuide::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
+#toggleGuide[aria-expanded="false"]::after{transform:translateY(-2px) rotate(135deg)}
+#contest #toggleGuide:is(:hover,:focus-visible){background:#ffec9d;border-color:#ba8a07}
+#contest.guide-off :is(#demoSteps,#demoGuide,#demoNotice b){display:none}
+#contest.guide-off #demoDept[hidden]~#reset-demo{margin-left:auto}
+@media(max-width:840px){
+ #contest .demoNote{padding:5px 9px;gap:5px;font-size:12px}
+ #demoNotice b{display:block}
+}
+@media(max-width:540px){
+ :root{--frame:4px solid #ffcd20}
+ #contest .demoNote svg{display:none}
+ #contest #toggleGuide{padding:6px 3px;gap:5px;font-size:11px}
+}
 .demoResult{padding:12px 14px;border-left:4px solid #08745e;background:#edfaf6;color:#153844;line-height:1.6;margin:5px 0 10px;font-size:13px}
 .demoResult[data-status="금기"]{border-color:#a33145;background:#fff1f2;color:#782636}
 .demoResult[data-status="부족"]{border-color:#c38020;background:#fffaed;color:#784900}
@@ -1290,10 +1311,12 @@ textarea.note { min-height: 34px; line-height: 1.55; resize: vertical; display: 
 .demoResult summary{cursor:pointer;font-size:12px;margin:9px 0 0}
 .demoResult button{margin-top:10px}
 #vfBody button[data-term="cerebral-aneurysm"][data-ans=yes]{background:#006957;color:white;outline:2px solid #9ce4d4;border-color:#006957}
-#vfBody,.chat-block,.draft-main{scroll-margin-top:122px}
+@media(min-width:1001px){
+ .eval-right{top:calc(var(--guide-height) + 10px);max-height:calc(100dvh - var(--guide-height) - 24px)}
+}
 @media(min-width:1180px) and (max-width:1400px){.draft-body{grid-template-columns:minmax(186px,.7fr) 156px minmax(312px,1.15fr) minmax(330px,1fr)}.draft-body>.chat-block{grid-column:auto}}
 @media(max-width:1140px){#contest .bar{gap:7px}#contest nav button{padding:6px 7px}#contest .warning{font-size:11px}#contest strong{font-size:15px}}
-@media(max-width:950px){#contest .bar{flex-wrap:wrap;padding:6px 9px}#contest nav{order:5;width:100%;justify-content:center}#contest #reset-demo{margin-left:auto}#contest .guide{padding:6px 9px;gap:6px;font-size:12px}#contest .step{display:none}#demoPrompt{flex:1}#contest .warning{display:none}#vfBody,.chat-block,.draft-main{scroll-margin-top:185px}}
+@media(max-width:950px){#contest .bar{flex-wrap:wrap;padding:6px 9px}#contest nav{order:5;width:100%;justify-content:center}#contest #reset-demo{margin-left:auto}#contest .guide{padding:6px 9px;gap:6px;font-size:12px}#contest .step{display:none}#demoPrompt{flex:1}#contest .warning{display:none}}
 @media(max-width:760px){#contest{width:100vw;font-size:12px;left:0}#contest strong svg{display:none}#contest .bar{gap:4px}#contest .demoLabel{font-size:10px;padding:3px 4px}#contest #reset-demo{padding:5px}#contest #next-demo{padding:5px 7px}.draft-hl-wrap,.draft-main,.draft-body,.eval-body,.ehead,.draft-edit{min-width:0}.draft-body{grid-template-columns:minmax(0,1fr)}.draft-body>.chat-block{grid-column:1}}
 body{height:auto;min-height:100%}
 .draft-edit>h3{flex-wrap:wrap;gap:5px}
@@ -1320,10 +1343,11 @@ body{height:auto;min-height:100%}
 #deptBack{outline:none;overflow:auto}
 #deptBack .dept-modal{max-height:100%;overflow:auto}
 body:has(#deptBack.on){overflow:hidden}
-#dayPanel{scroll-margin-top:124px}
+#dayPanel{top:calc(var(--guide-height) + 10px)}
+.month-list{max-height:calc(100dvh - var(--guide-height) - 85px)}
 #screen-cal .cal-wrap{grid-template-columns:minmax(0,1fr) minmax(322px,30%)}
 #screen-cal .grid,#screen-cal .dow{grid-template-columns:repeat(7,minmax(0,1fr))}
-#screen-cal .cell{min-height:clamp(70px,calc((100vh - 235px)/6),106px);min-width:0}
+#screen-cal .cell{min-height:clamp(70px,calc((100vh - var(--guide-height) - 138px)/6),106px);min-width:0}
 #screen-cal .cell.sel{outline-color:#007562;background:#e5f7f2}
 #screen-cal .day-group.sel .prow{background:#e9f8f2;border-radius:5px}
 #screen-cal .day-group.sel .prow:hover{background:var(--hl-click)}
@@ -1364,10 +1388,15 @@ body:has(#deptBack.on){overflow:hidden}
 <strong><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linejoin="round" aria-hidden="true"><path d="M0 13h7l3-6 4 13 4-18 4 11h4"/><circle cx="28" cy="13" r="2.4"/></svg>Preop Copilot</strong>
 <span class="demoLabel">공모전 시연 · 가상 환자</span><span class="warning">실제 환자 입력 금지 · 저장 안 됨</span>
 <button id="demoDept" type="button" aria-haspopup="dialog" hidden>수술과 선택</button>
-<nav aria-label="시연 단계"><button id="demo1">1　병력 확인</button><button id="demo2">2　PFT 판단</button><button id="demo3">3　협진 초안</button></nav>
+<nav id="demoSteps" aria-label="시연 단계"><button id="demo1">1　병력 확인</button><button id="demo2">2　PFT 판단</button><button id="demo3">3　협진 초안</button></nav>
 <button id="reset-demo" title="입력한 내용을 모두 지우고 가상 사례를 다시 엽니다">↻ 처음부터</button>
 </div>
-<div class="guide"><span class="step" id="demoStep"></span><div id="demoPrompt" role="status"></div><button id="next-demo"></button></div>
+<div id="demoGuide" class="guide"><span class="step" id="demoStep"></span><div id="demoPrompt" role="status"></div><button id="next-demo" aria-describedby="demoNotice"></button></div>
+<div class="demoNote">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 9 12 5-5 2-2 5zM6 2l1 3m-5 1 3 1m5-2 2-2M5 10l-2 2"/></svg>
+  <div id="demoNotice"><b>상단 가이드는 공모전 시연 전용입니다.</b> <span>노란 테두리 안에서 직접 입력하고 결과를 확인해 보세요.</span></div>
+  <button id="toggleGuide" type="button" aria-controls="demoSteps demoGuide" aria-expanded="true">가이드 접기</button>
+</div>
 </header>
 
 
@@ -10857,6 +10886,16 @@ function demoGo(n){
   demoUpdate();
 }
 for(let i=1;i<=3;i++)demoEl('demo'+i).onclick=()=>demoGo(i);
+const demoHeader=demoEl('contest');
+new ResizeObserver(()=>{
+  document.documentElement.style.setProperty('--guide-height',demoHeader.offsetHeight+'px');
+  챗칸맞추기();
+}).observe(demoHeader);
+demoEl('toggleGuide').onclick=event=>{
+  const collapsed=demoHeader.classList.toggle('guide-off');
+  event.currentTarget.setAttribute('aria-expanded',String(!collapsed));
+  event.currentTarget.textContent=collapsed?'가이드 펼치기':'가이드 접기';
+};
 demoEl('reset-demo').onclick=()=>location.reload();
 demoEl('demoDept').onclick=demoDepartment;
 document.addEventListener('click',()=>queueMicrotask(demoUpdate));
