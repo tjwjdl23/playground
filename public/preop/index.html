@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preop Copilot · 수술 전 평가 시연</title>
-<meta name="preop-source" content="ceacd7232b8002955790cbf45fdbeb34b5105ca9">
+<meta name="preop-source" content="4cc92cbf3ca0ef38cd179cc7973b9982b14660ab">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,">
@@ -1105,6 +1105,10 @@ textarea.note { min-height: 34px; line-height: 1.55; resize: vertical; display: 
   padding: 0 0 5px 72px; margin-top: -3px; border-bottom: 1px solid var(--line-soft);
 }
 .lab-vals + .irow { border-top: 0; }
+/* 직접 찍은 LABS 칸이 규칙에 주는 것 (2026-12-17) — 값 줄과 같은 자리에 작게 */
+.man-note { padding: 0 0 4px 72px; margin-top: -3px; font-size: 11px; color: var(--ink-dim); }
+.man-note.memo { color: #2a4f8a; }
+.man-note:empty { display: none; }
 .lv-list { display: flex; flex-wrap: wrap; gap: 1px 9px; font-size: 12px; color: var(--ink-dim); min-width: 0; }
 .lv { white-space: nowrap; }
 .lv b { font-weight: 600; color: var(--ink); font-size: 11.5px; }
@@ -5146,7 +5150,9 @@ Preop.domain = (function () {
       surgeryDate: surgery,
       sex: 글(p?.sex) || null,          // 판단 흐름 — 증상 없는 여성의 농뇨 (2026-12-17)
     };
-    const 줄들 = 목록(p?.labValues).filter(r => r && r.test);
+    /* 붙여넣은 값에 더해 직접 찍은 LABS 칸이 주는 값 (2026-12-17 PA — 완료는 정상, 재검은 메모 값) */
+    const 붙인줄 = 목록(p?.labValues).filter(r => r && r.test);
+    const 줄들 = [...붙인줄, ...직접찍은값(p, tests, surgery, 붙인줄)];
     const cache = new Map();
     function pickLab(id) {
       if (cache.has(id)) return cache.get(id);
@@ -5166,7 +5172,9 @@ Preop.domain = (function () {
       return 줄들.filter(row => row.test === id && (!surgery || (글(row.date) <= surgery && 글(row.date) >= 한계)));
     }
     const labLabel = id => (tests[id] ? tests[id].label : id);
-    const usedRow = (id, row) => ({ kind: 'lab', test: id, label: labLabel(id), text: row.text, unit: row.unit, flag: row.flag, date: row.date, time: row.time });
+    /* 완료 표시로 본 정상값은 숫자를 보이지 않는다 — 사람이 적은 값이 아니다 */
+    const usedRow = (id, row) => ({ kind: 'lab', test: id, label: labLabel(id), text: row.수동 === '완료' ? '정상 (완료 표시)' : row.text,
+      unit: row.수동 === '완료' ? '' : row.unit, flag: row.flag, date: row.date, time: row.time, ...(row.수동 ? { 수동: row.수동 } : {}) });
     /* CXR · ECG 날짜 — 검사일 칸 하나가 맡는다 (판 6). 비었거나 · 못 읽거나 · 수술일보다 뒤면 모른다 (2026-12-15) */
     let 판독날 = null, 판독날문제 = '';
     if (surgery) {
@@ -5236,6 +5244,100 @@ Preop.domain = (function () {
     }
     if (!찾은.length) return null;
     return { pd: 못읽음 ? null : Math.round(합 * 10) / 10, 줄: 찾은 };
+  }
+
+  /* ══════════════════════════════════════════════════
+     직접 찍은 LABS 칸을 규칙에 (2026-12-17 PA — 「붙여넣기가 귀찮으면 미확인 → 완료로 바꾸는데, 그때 규칙단에 반영해주고,
+     대기로 바꾼 건 미확인 유지, 재검/이상란은 메모 내용까지 연동」)
+       ✓ 완료 (사람이 찍은 것)  그 줄 검사 중 값이 없는 것은 「정상」 으로 본다 — 아래 정상값을 대신 쓴다(규칙 표 어느 기준에도 안 걸린다)
+       – 대기                  결과가 아직이다. 값이 없으면 모르는 채로 둔다 (판단 흐름이 묻는다)
+       * 재검 · 이상            메모에 적은 값(「K 5.6」 · 「Hb ▼9.1, PLT 72」 · 「protein 2+」)을 그 줄 검사의 값으로 쓴다. 못 읽으면 모르는 채로
+     붙여넣은 값이 있는 검사는 붙여넣은 값이 이긴다. 규칙이 찍은 칸(auto)은 붙여넣은 값에서 나왔으니 정상값을 만들지 않는다.
+     날짜는 검사일 칸(못 읽으면 수술일) — 유효기간 규칙이 그 날을 본다
+     ══════════════════════════════════════════════════ */
+  const 완료정상값 = {
+    Hb: { M: 14, F: 13 }, Hct: 40, WBC: 7, PLT: 250, PT_sec: 12, PT_pct: 100, PT_INR: 1.0, aPTT: 30,
+    Na: 140, K: 4.0, Cl: 103,
+    UA_protein: '-', UA_glucose: '-', UA_blood: '-', UA_ketone: '-', UA_nitrite: '-', UA_WBC: '-', UA_bilirubin: '-',
+    UA_urobilinogen: 'normal', UA_SG: 1.015, UA_pH: 6.0, UMicro_RBC: '0-2', UMicro_WBC: '0-2',
+    AST: 20, ALT: 20, ALP: 80, TBil: 0.6, Albumin: 4.0,
+    HbA1c: 5.6,
+    eGFR: 90, Cr: 0.9, BUN: 14,
+  };
+  /** 메모에 흔히 적는 검사 이름 — 대응표 이름에 더한다. 줄 안의 검사만 찾으므로 UA 줄의 WBC 는 소변 현미경 WBC 다 */
+  const 메모별칭 = {
+    K: ['칼륨', 'potassium'], Na: ['나트륨', 'sodium'], Cl: ['chloride'], Hb: ['헤모글로빈', 'hgb'], Hct: ['hematocrit'],
+    PLT: ['Plt', '혈소판', 'platelet'], WBC: ['백혈구'], Cr: ['크레아티닌', 'creatinine'], eGFR: ['GFR'], BUN: ['요소질소'],
+    HbA1c: ['A1c', '당화혈색소'], Albumin: ['Alb', '알부민'], TBil: ['T.bil', 'Tbil', 'bilirubin', '빌리루빈'],
+    AST: ['GOT', 'SGOT'], ALT: ['GPT', 'SGPT'], PT_INR: ['INR'], aPTT: ['PTT'], PT_pct: ['PT%'],
+    UA_protein: ['protein', 'prot', '단백', '단백뇨'], UA_blood: ['blood', '잠혈'], UA_glucose: ['요당'],
+    UMicro_RBC: ['RBC'], UMicro_WBC: ['WBC'],
+  };
+  const 식글 = t => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  /** 메모에서 그 줄 검사의 값을 읽는다 — 「K 5.6」 · 「Hb ▼9.1, PLT 72」 · 「protein 2+」 · 「RBC 30-49」 */
+  function 메모값읽기(메모, ids, tests) {
+    let 글자 = 글(메모);
+    if (!글자) return [];
+    const 값들 = new Map();
+    /* PT 는 단위로 가른다 — 「PT 65%」 는 PT (%), 「PT 13.5초 · 13.5 sec」 는 PT (sec). 맨 「PT」 이름은 아래에서 쓰지 않는다 */
+    if (ids.includes('PT_pct') || ids.includes('PT_sec')) {
+      const m = /(^|[^A-Za-z0-9가-힣])PT\s*[:=]?\s*([▲▼↑↓])?\s*(\d+(?:\.\d+)?)\s*(%|초|sec\b|s\b)/i.exec(글자);
+      if (m) {
+        const id = m[4] === '%' ? 'PT_pct' : 'PT_sec';
+        if (ids.includes(id)) {
+          값들.set(id, { text: m[3], value: Number(m[3]), flag: /[▲↑]/.test(m[2] || '') ? 'H' : /[▼↓]/.test(m[2] || '') ? 'L' : '' });
+          글자 = 글자.slice(0, m.index) + ' '.repeat(m[0].length) + 글자.slice(m.index + m[0].length);
+        }
+      }
+    }
+    const 이름들 = [];
+    for (const id of ids) {
+      const t = tests?.[id];
+      const 후보 = [id, t?.label, ...목록(t?.names), ...목록(메모별칭[id])]
+        .map(n => 글(n).replace(/◇/g, ' ').replace(/\s*\([^)]*\)\s*$/, '').trim());
+      for (const n of new Set(후보.filter(n => n && n.toUpperCase() !== 'PT'))) 이름들.push([n, id]);
+    }
+    이름들.sort((a, b) => b[0].length - a[0].length);    // 긴 이름 먼저 — 「PLT Count」 가 「PLT」 보다 앞
+    for (const [이름, id] of 이름들) {
+      if (값들.has(id)) continue;
+      const 식 = new RegExp(`(^|[^A-Za-z0-9가-힣%.])${식글(이름)}(?![A-Za-z0-9가-힣])\\s*[:=]?\\s*([▲▼↑↓])?\\s*` +
+        '(\\d+(?:\\.\\d+)?\\s*-\\s*\\d+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?\\s*\\+|\\d+(?:\\.\\d+)?|\\+{1,4}|-(?!\\d)|trace|negative|neg)', 'i');
+      const m = 식.exec(글자);
+      if (!m) continue;
+      const 글값 = m[3].replace(/\s+/g, '');
+      값들.set(id, {
+        text: 글값, value: /^\d+(?:\.\d+)?$/.test(글값) ? Number(글값) : null,
+        flag: /[▲↑]/.test(m[2] || '') ? 'H' : /[▼↓]/.test(m[2] || '') ? 'L' : '',
+      });
+      글자 = 글자.slice(0, m.index) + ' '.repeat(m[0].length) + 글자.slice(m.index + m[0].length);   // 같은 글을 두 번 안 쓴다
+    }
+    return [...값들].map(([id, x]) => ({ id, ...x }));
+  }
+  /** 직접 찍은 LABS 칸이 규칙에 주는 값 — 위 설명. 붙인줄 = 환자에게 붙여넣은 검사 값 */
+  function 직접찍은값(p, tests, surgery, 붙인줄) {
+    const 있는검사 = new Set(붙인줄.filter(r => !surgery || 글(r.date) <= surgery).map(r => r.test));
+    const 날 = (surgery && 글(p?.labDate) && 검사일날짜(p.labDate, surgery)) || surgery || '';
+    const 줄 = [];
+    for (const row of 목록(p?.labs)) {
+      const ids = 검사묶음[글(row?.label)];
+      if (!ids) continue;
+      if (row.state === 'done' && !row.auto) {
+        for (const id of ids) {
+          if (있는검사.has(id) || !(id in 완료정상값)) continue;
+          const v = 완료정상값[id];
+          const 값 = v && typeof v === 'object' ? (v[글(p?.sex)] ?? v.M) : v;
+          줄.push({ test: id, originalName: `${row.label} 완료 표시`, text: String(값), value: typeof 값 === 'number' ? 값 : null,
+            unit: '', flag: '', date: 날, time: '', 수동: '완료' });
+        }
+      } else if (row.state === 'recheck') {
+        for (const x of 메모값읽기(row.note, ids, tests)) {
+          if (있는검사.has(x.id)) continue;
+          줄.push({ test: x.id, originalName: `${row.label} 메모`, text: x.text, value: x.value, unit: '', flag: x.flag,
+            date: 날, time: '', 수동: '메모' });
+        }
+      }
+    }
+    return 줄;
   }
 
   /** 같은 검사의 두 값 중 더 늦은 것인가 (날이 같으면 시각) */
@@ -5781,8 +5883,8 @@ Preop.domain = (function () {
       if (!모름.length) return 결과('없음', '');
       /* 묶음 이름이 있으면 그것을 묻는다(「호흡기 기저력 · 증상」), 없으면 빠진 값(「나이」) */
       const 물을것 = [...new Set(모름.map(y => 글(y.x.묶음) || 모른것([y]).join(' · ')).filter(Boolean))].join(' · ');
-      길.push({ 단계: '조치', 말: `${물을것} 확인` });
-      return 결과('부족', `${물을것} 확인`, 모른것(모름));
+      길.push({ 단계: '조치', 말: 판단물음말(물을것) });
+      return 결과('부족', 판단물음말(물을것), 모른것(모름));
     }
     for (const x of 맞은) 길.push({ 단계: '대상', 말: 글(x.이름), 출처: 글(x.출처), ...(글(x.함께) ? { 함께: 글(x.함께) } : {}) });
 
@@ -5856,6 +5958,9 @@ Preop.domain = (function () {
    * 평가가 맞으면 그 조치 후 수술, 모르면 정보 부족, 아무것도 아니면 해당 없음.
    * 조건은 **적은 차례대로** 본다 — MI 인지 모르는데 「발생 시기」 부터 묻지 않게, 모르는 것이 나오면 거기서 멈춘다
    */
+  /** 판단 못 한 것을 묻는 말 — 「Na · K 확인」. 찾았는데 [맞음]을 안 누른 말(「혈압약 확인 전」)은 「혈압약 [맞음] 확인」 으로 */
+  const 판단물음말 = 글자 => `${String(글자).split(' · ').map(x => x.replace(/\s*확인 전$/, ' [맞음]')).join(' · ')} 확인`;
+
   /** all 을 앞에서부터 본다 — 앞 조건이 아니면 뒤는 묻지 않는다 (MI 가 아니면 MI 시기를 묻지 않는다) */
   function 차례로보기(c, ctx) {
     if (!c || !Array.isArray(c.all)) return 조건보기(c, ctx);
@@ -5889,8 +5994,8 @@ Preop.domain = (function () {
       길.push({ 단계: '대상', 말: `${대상.map(y => 글(y.x.이름)).join(' · ')} ${모름.length ? '모름' : '아님'}` });
       if (!모름.length) return 결과('없음', '');
       const 물을것 = [...new Set(모름.flatMap(y => 모른것(y.r)))];
-      길.push({ 단계: '조치', 말: `${물을것.join(' · ')} 확인` });
-      return 결과('부족', `${물을것.join(' · ')} 확인`, 물을것);
+      길.push({ 단계: '조치', 말: 판단물음말(물을것.join(' · ')) });
+      return 결과('부족', 판단물음말(물을것.join(' · ')), 물을것);
     }
     for (const y of 맞은) 길.push({ 단계: '대상', 말: 글(y.x.이름), 출처: 글(y.x.출처) });
 
@@ -5902,8 +6007,8 @@ Preop.domain = (function () {
       if (r.v === false) continue;
       if (r.v === null) {
         const 물을것 = 모른것(r);
-        길.push({ 단계: '판단', 말: `${글(x.이름)} 모름` }, { 단계: '조치', 말: `${물을것.join(' · ')} 확인` });
-        return 결과('부족', 합침(`${물을것.join(' · ')} 확인`), 물을것);
+        길.push({ 단계: '판단', 말: `${글(x.이름)} 모름` }, { 단계: '조치', 말: 판단물음말(물을것.join(' · ')) });
+        return 결과('부족', 합침(판단물음말(물을것.join(' · '))), 물을것);
       }
       길.push({ 단계: '판단', 말: 글(x.이름), 출처: 글(x.출처) });
       if (x.이어서) { 모인.push(글(x.조치)); continue; }
@@ -5944,7 +6049,7 @@ Preop.domain = (function () {
       return 결과('없음', '');
     }
     const 조치들 = [...new Set(맞은.map(y => 글(y.x.조치)).filter(Boolean))];
-    if (물을것.length) 조치들.push(`${물을것.join(' · ')} 확인`);
+    if (물을것.length) 조치들.push(판단물음말(물을것.join(' · ')));
     길.push({ 단계: '조치', 말: 조치들.join(' / ') });
     return 결과(맞은.length ? '필요' : '부족', 조치들.join(' / '), 물을것);
   }
@@ -5979,8 +6084,8 @@ Preop.domain = (function () {
     const 모름 = [...연기, ...평가].filter(y => y.r.v === null);
     if (모름.length) {
       const 물을것 = [...new Set(모름.flatMap(y => 목록(y.r.needs).map(n => 글(n?.text))).filter(Boolean))];
-      길.push({ 단계: '연기', 말: `${[...new Set(모름.map(y => 글(y.x.이름)))].join(' · ')} 모름` }, { 단계: '조치', 말: `${물을것.join(' · ')} 확인` });
-      return 결과('부족', `${물을것.join(' · ')} 확인`, 물을것);
+      길.push({ 단계: '연기', 말: `${[...new Set(모름.map(y => 글(y.x.이름)))].join(' · ')} 모름` }, { 단계: '조치', 말: 판단물음말(물을것.join(' · ')) });
+      return 결과('부족', 판단물음말(물을것.join(' · ')), 물을것);
     }
     길.push({ 단계: '연기', 말: '연기 사유 없음' });
     return 결과('없음', '');
@@ -6135,7 +6240,8 @@ Preop.domain = (function () {
        짝이 없는 줄(CBC / PT)은 전처럼 걸린 값이 있으면 재검이다 */
     const 짝줄 = new Set(연동줄(자료, '검사').filter(x => x.검사).map(x => x.검사));
     const 줄 = Object.entries(검사묶음).map(([label, ids]) => {
-      const 값 = ids.flatMap(id => { const row = ctx.pickLab(id); return row ? [값만들기(row, id), ...지난걸린값(id, row)] : []; });
+      /* 직접 찍은 칸이 준 값(정상값 · 메모 값)은 줄에 값으로 보이지 않는다 — 사람이 붙인 값이 아니다 */
+      const 값 = ids.flatMap(id => { const row = ctx.pickLab(id); return row && !row.수동 ? [값만들기(row, id), ...지난걸린값(id, row)] : []; });
       const 근거있음 = ids.some(id => 보는검사.has(id));
       /* 오래된 검사 — 수술 전에 다시 해야 하므로 줄은 재검이다. 값은 칠하지 않는다 */
       const 오래된값 = 값.filter(v => v.오래됨);
@@ -6413,7 +6519,7 @@ Preop.domain = (function () {
     미정표시, 협진양식, 칸설명, 모르는칸, 양식고르기, 양식글,
     다듬기지시, 문장줄인가, 다듬을문단, 다듬기글, 모델답정리, 다듬기검사, 문단바꾸기, 심혈관약이름, 당뇨약이름, 검사줄글, 양식채우기, 안고른보기, 미정개수, 표시자리, 흉부CT만,
     검사일쪼개기, 검사일글, 검사일날짜, 검사유효기간, 검사일고르기, 규칙판정, 검사묶음, 검사판정, 검사로줄찍기,
-    규칙찾기, 출처차례, 규칙출처, 출처묶음, 환자정리, 글에서찾기, 낱말답, 판단, 판단상태, 종합,
+    규칙찾기, 출처차례, 규칙출처, 출처묶음, 환자정리, 글에서찾기, 낱말답, 판단, 판단상태, 종합, 메모값읽기,
     판독칸들, 판독갈곳, 판독날글, 판독머리, 판독날붙임, 판독있나, 판독넣기,
     영상칸들: schema.IMG_KINDS, 영상목록: schema.imgList, 영상글: schema.imgText,
   };
@@ -8380,7 +8486,9 @@ function chkRows(kind, rows, 판정, op) {
   return rows.map((it, i) => {
     const showNote = 메모열까(it);
     const 값줄 = 판정 ? 검사값줄(판정.줄.find(z => z.label === it.label), op) : '';
-    return `<div class="irow${값줄 ? ' has-vals' : ''}">
+    const 값있음 = Boolean(판정?.줄.find(z => z.label === it.label)?.값.length);
+    const 수동 = kind === 'labs' ? 수동말(it, i, 값있음) : '';
+    return `<div class="irow${값줄 || (kind === 'labs' && 수동글(it, 값있음)) ? ' has-vals' : ''}">
         <button class="chk f-${it.state}" data-act="chk" data-kind="${kind}" data-i="${i}"
                 ${it.빈줄 ? 'disabled title="먼저 항목 이름을 적어 주세요"' : 'title="미입력 → 완료 → Pending → 재검/Abnormal"'}>${stateCaption('lab', it.state, it.빈줄)}</button>
         <div class="lbl">${it.fixed ? esc(it.label)
@@ -8388,8 +8496,35 @@ function chkRows(kind, rows, 판정, op) {
         ${showNote ? `<textarea class="note-inline" rows="1" placeholder="메모"
                                 data-act="note" data-kind="${kind}" data-i="${i}">${esc(it.note)}</textarea>`
                    : '<span></span>'}
-      </div>${값줄}`;
+      </div>${값줄}${수동}`;
   }).join('');
+}
+
+/** 직접 찍은 LABS 칸이 규칙에 무엇을 주는지 한 줄로 (2026-12-17 PA — 완료는 정상, 재검은 메모 값). 판정은 3층이 한다.
+    한 줄이 비어도 자리(id)는 둔다 — 메모를 고칠 때 이 자리만 다시 그린다 */
+const 검사표 = () => Object.fromEntries((Preop.labdata.대응표?.tests || []).map(t => [t.id, t]));
+function 수동글(it, 값있음) {
+  const ids = D.검사묶음[it.label];
+  if (!ids || it.빈줄) return '';
+  if (it.state === 'done' && !it.auto && !값있음) return '값 없이 완료 — 규칙은 정상으로 봐요';
+  if (it.state !== 'recheck') return '';
+  const 표 = 검사표(), 읽음 = D.메모값읽기(it.note, ids, 표);
+  if (읽음.length) {
+    const {ctx}=D.규칙판정(현재(),판정자료());
+    return 읽음.map(x=>{
+      const name=표[x.id]?.label || x.id;
+      const row=ctx.pickLab(x.id);
+      if (!row) return name+' 메모 '+x.text+' 미반영 · 검사일을 확인하세요';
+      if (row.수동==='메모') return '메모 반영 '+name+' '+(x.flag==='H'?'▲':x.flag==='L'?'▼':'')+x.text;
+      const when=[row.date,row.time].filter(Boolean).join(' ');
+      return name+' '+row.text+' 적용 (붙여넣기'+(when?' '+when:'')+') · 메모 '+x.text+' 제외';
+    }).join(' / ');
+  }
+  return 값있음 ? '' : '메모에 값을 적으면(예: K 5.6) 규칙이 봐요';
+}
+function 수동말(it, i, 값있음) {
+  if (!D.검사묶음[it.label] || it.빈줄) return '';
+  return `<div class="man-note${it.state === 'recheck' ? ' memo' : ''}" id="man-${i}" data-vals="${값있음 ? 1 : 0}">${esc(수동글(it, 값있음))}</div>`;
 }
 
 /* ══════════════════════════════════════════
@@ -9030,6 +9165,12 @@ document.getElementById('row1dyn').addEventListener('click', e => {
   }
 });
 
+/* LABS 재검 줄 메모에서 손을 떼면 — 메모 값으로 협진 칸 연동을 다시 돈다 (2026-12-17 PA) */
+document.getElementById('row1dyn').addEventListener('change', e => {
+  const el = e.target.closest('[data-act="note"][data-kind="labs"]'); if (!el) return;
+  if (현재()?.labs?.[+el.dataset.i]?.state === 'recheck') 검사따라가기();
+});
+
 document.getElementById('row1dyn').addEventListener('input', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const s = 현재(), act = el.dataset.act;
@@ -9047,7 +9188,16 @@ document.getElementById('row1dyn').addEventListener('input', e => {
     document.getElementById('labDue').outerHTML = 유효기간표시(s);
     챗정리그리기();              // CXR · ECG 유효기간(GN-02)이 검사일 칸을 본다
   }
-  else if (act === 'note')  { s[el.dataset.kind][+el.dataset.i].note = el.value; }
+  else if (act === 'note')  {
+    const row = s[el.dataset.kind][+el.dataset.i];
+    row.note = el.value;
+    /* LABS 재검 줄의 메모 값은 규칙이 쓴다 (2026-12-17 PA) — 한 줄 설명 · 판단을 바로 다시 그린다 */
+    if (el.dataset.kind === 'labs' && row.state === 'recheck') {
+      const h = document.getElementById(`man-${el.dataset.i}`);
+      if (h) h.outerHTML = 수동말(row, +el.dataset.i, h.dataset.vals === '1');
+      챗정리그리기();
+    }
+  }
   else if (act === 'pnote') { s[el.dataset.kind].note = el.value; }
   else if (act === 'pdate') {           // PFT · TTE 시행일 — 판단 흐름이 3개월을 본다
     if (!s[el.dataset.kind]) s[el.dataset.kind] = 빈시행();
