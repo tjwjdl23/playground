@@ -1518,6 +1518,10 @@ body:has(#onePasteBack.on){overflow:hidden}
  #modalBack .mrow{grid-template-columns:64px minmax(0,1fr);gap:6px}
  #modalBack .virtualNote{word-break:keep-all}
 }
+@media (min-width:761px) and (max-width:1280px){
+  #screen-cal .cell .nline{white-space:normal;padding-inline:2px}
+  #screen-cal .cell .nline .nm{white-space:nowrap}
+}
 </style></head>
 <body><header id="contest">
 <div class="bar">
@@ -9864,7 +9868,7 @@ function openPatientForm(id) {
 
   $f('modalTitle').textContent = p ? '가상 환자 수정' : '가상 환자 추가';
   const n=demoCount+1;
-  $f('f_emr').value = p ? p.emr : 'V-'+String(n).padStart(4,'0');
+  $f('f_emr').value = p ? p.emr : virtualNumber(n);
   $f('fSave').textContent = p ? '수정 적용' : '가상 환자 추가';
   $f('f_name').value = p ? p.name : '가상환자 '+n;
   $f('f_age').value    = p ? p.age    : '';
@@ -12431,6 +12435,9 @@ window.addEventListener('beforeunload', e => {
    시작
    ═══════════════════════════════════════════════ */
 let demoCount=0;
+function virtualNumber(n){
+  return n <= 9 ? String(n).repeat(9) : String(n).padStart(9,'0');
+}
 const demoEl=id=>document.getElementById(id);
 // 환자 자료가 바뀐 뒤에는 마지막 규칙 답변도 동일한 판단 흐름으로 갱신한다.
 function demoRefreshAnswers(p){
@@ -12524,7 +12531,7 @@ function virtualPatients() {
   return cases.map((c,i)=>{
     const date=ymd0(day(base,-2-i));
     const p=S.createPatient({
-      emr:'V-'+String(i+1).padStart(4,'0'), name:c.name, sex:c.sex, age:String(c.age),
+      emr:virtualNumber(i+1), name:c.name, sex:c.sex, age:String(c.age),
       op:ymd0(dates[i]), adm:ymd0(day(dates[i],-1)), opName:c.opName, dx:c.dx,
       labDate:D.검사일글(date)
     },CATALOG);
