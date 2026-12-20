@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
-import { allowedOrigin, verify, requestReview, checkConnection } from './review.mjs';
+import { allowedOrigin, verify, requestReview, checkConnection, endpointType } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 test('실제 예시 원문과 근거가 불일치하면 무시',async()=>{
@@ -13,10 +13,10 @@ test('실제 예시 원문과 근거가 불일치하면 무시',async()=>{
   await assert.rejects(requestReview('test',notes.a,terms,async()=>Response.json({choices:[{finish_reason:'length'}]})));
   await assert.rejects(requestReview('test',notes.a,terms,async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'incorrect'}}]})));
 });
-function runtime(key,service) {
+function runtime(key,service,workspace) {
   return new Miniflare({
     compatibilityDate:'2026-04-01',modules:true,scriptPath:'worker.mjs',
-    bindings:{QWEN_API_KEY:key},
+    bindings:{QWEN_API_KEY:key,...(workspace?{QWEN_WORKSPACE_ID:workspace}:{})},
     durableObjects:{REVIEWS:{className:'Reviews',useSQLite:true}},
     outboundService:service
   });
@@ -72,6 +72,11 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
     const done=await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json();
     assert.equal(done.state,'cached');
     assert.ok(!Object.hasOwn(done,'result'));
+    const summary=await (await mf.dispatchFetch('https://demo.invalid/api/status/demo')).text();
+    assert.match(summary,/싱가포르 공용/);
+    assert.match(summary,/김환자  재사용 가능/);
+    assert.match(summary,/유환자  2회 남음 · 이전 시도 실패 \(rate\)/);
+    assert.doesNotMatch(summary,/fake-for-unit-tests|HTN|COPD/);
     assert.equal(calls.length,5);
     for (const [i,{auth,url,data}] of calls.entries()){
       assert.equal(auth,'Bearer fake-for-unit-tests');
@@ -191,4 +196,24 @@ test('정해진 싱가포르 주소에만 연결하고 403 오류 원문을 표�
     assert.deepEqual(await checkConnection('test',id,probe),{cause:'workspace'});
   assert.deepEqual(await checkConnection('sk-sp-example',undefined,probe),{cause:'plan'});
   assert.equal(calls,1);
+});
+
+test('시연 현황은 실제 설정 유형과 횟수만 읽고 외부 호출이나 키 노출이 없다',async()=>{
+  assert.equal(endpointType('',''),'disabled');
+  assert.equal(endpointType('test','invalid.host'),'invalid');
+  let calls=0;
+  const mf=runtime('test-nonpublic',async()=>{calls++;throw Error('unexpected')},'ws-notpublic');
+  const url='https://demo.invalid/api/status/demo';
+  try{
+    const res=await mf.dispatchFetch(url);
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('Cache-Control'),'no-store');
+    const summary=await res.text();
+    assert.match(summary,/싱가포르 전용 \(workspace\)/);
+    assert.equal(summary.match(/3회 남음 · 미사용/g).length,5);
+    assert.doesNotMatch(summary,/notpublic|nonpublic|aliyuncs|HTN/);
+    assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,404);
+    assert.equal((await mf.dispatchFetch(url+'?x=1')).status,404);
+    assert.equal(calls,0);
+  }finally{await mf.dispose()}
 });

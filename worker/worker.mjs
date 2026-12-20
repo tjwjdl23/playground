@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { allowedOrigin, gate, codes, MODEL, requestReview, checkConnection, ReviewFailure } from './review.mjs';
+import { allowedOrigin, gate, codes, MODEL, requestReview, checkConnection, endpointType, ReviewFailure } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 const MAX_ATTEMPTS=3;
@@ -17,6 +17,12 @@ export default {
     const configured=!!env.QWEN_API_KEY?.trim();
     if (request.method==='GET' && !url.search && url.pathname==='/api/status') {
       return Response.json({app:'preop-copilot',model:MODEL,configured},{headers});
+    }
+    if(request.method==='GET' && !url.search && url.pathname==='/api/status/demo'){
+      try {
+        const summary=await instanceFor(env).demoStatus();
+        return new Response(summary,{headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+      } catch {return Response.json({error:'offline'},{status:503,headers});}
     }
     // Explicit link only. Normal page views and status checks do not contact Qwen.
     if(request.method==='GET' && !url.search && url.pathname==='/api/connection'){
@@ -89,6 +95,23 @@ export class Reviews extends DurableObject {
     const state=result?'cached':this.pending.has(code)?'running':!remaining?'limit':cause?'failed':
       remaining===MAX_ATTEMPTS?'unused':'unknown';
     return {state,cause,retryAfter,remaining};
+  }
+  async demoStatus(){
+    const route=endpointType(this.env.QWEN_API_KEY,this.env.QWEN_WORKSPACE_ID);
+    const destinations={workspace:'싱가포르 전용',shared:'싱가포르 공용',disabled:'키 미설정',invalid:'설정 오류'};
+    const names={a:'김환자',b:'박환자',c:'이환자',d:'나환자',e:'유환자'};
+    const lines=['Preop Copilot · '+MODEL,'연결 설정  '+destinations[route]+' ('+route+')','',
+      '가상환자별 시연 기록'];
+    for(const code of codes){
+      const {state,cause,remaining,retryAfter}=await this.diagnose(code);
+      const label={cached:'결과 저장됨',unused:'미사용',limit:'한도 도달',running:'진행 중',
+        failed:'이전 시도 실패',unknown:'이전 기록 있음'}[state];
+      const count=state==='cached' ? '재사용 가능' : remaining+'회 남음';
+      const wait=retryAfter && state!=='running' ? ' · '+retryAfter+'초 대기' : '';
+      lines.push(names[code]+'  '+count+' · '+label+(cause && state!=='running'?' ('+cause+')':'')+wait);
+    }
+    lines.push('','조회 시 Qwen을 호출하지 않습니다.','이전 오류는 설정 변경 전의 기록일 수 있습니다.');
+    return lines.join('\n');
   }
   async review(code){
     if (!codes.includes(code)) throw Error('invalid');

@@ -104,6 +104,15 @@ function credential(key, workspace) {
   return {token,host};
 }
 
+// Inspect the same validated route used for inference without contacting Qwen.
+export function endpointType(key,workspace) {
+  try {
+    return credential(key,workspace).host===HOST ? 'shared' : 'workspace';
+  } catch (error) {
+    return error.kind==='disabled' ? 'disabled' : 'invalid';
+  }
+}
+
 // Same read-only authentication probe as Model Studio CLI. No prompt, model
 // generation, patient data, or inference fallback. Only the declared host is used.
 export async function checkConnection(key, workspace, send=fetch) {
