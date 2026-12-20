@@ -1533,6 +1533,7 @@ body:has(#onePasteBack.on){overflow:hidden}
 .qr-review .qr-header strong{font-weight:700;font-size:13px;color:#065d55}
 .qr-review button{background:#006556;border:1px solid #006556;border-radius:5px;color:white;font:inherit;font-weight:bold;padding:4px 8px;cursor:pointer}
 .qr-review button:hover{background:#004839}
+.qr-review button:disabled{background:#dfeae8;color:#3d5b56;border-color:#c2d8d4;cursor:default}
 .qr-review small{display:block;font-size:11px;line-height:1.55;color:#405e60;margin-top:5px}
 .qr-review .qr-line{border-top:1px solid #cde4e0;margin-top:6px;padding-top:6px}
 .qr-review .qr-line span{display:block;color:#435d64}
@@ -12619,6 +12620,54 @@ function stopReview(){
   old.abort.abort();
   reviewState.delete(old.patient);
 }
+// Never render provider error payloads. These messages only use safe status codes.
+function reviewProblem(data){
+  const messages={
+    disabled:'시연 서버에 Qwen API 키가 설정되지 않았습니다.',
+    key_format:'Qwen API 키 형식을 확인해 주세요. 가려진 키는 사용할 수 없습니다.',
+    auth:'Qwen API 키 인증에 실패했습니다. 키와 발급 리전을 확인해 주세요.',
+    permission:'Qwen이 요청을 거부했습니다. 모델 사용 권한과 접근 제한을 확인해 주세요.',
+    billing:'Qwen 계정의 결제 상태 또는 예산 한도를 확인해 주세요.',
+    quota:'Qwen 사용량 한도에 도달했습니다. 계정의 무료 한도 설정을 확인해 주세요.',
+    model:'현재 계정과 리전에서 Qwen3.5-Flash를 찾을 수 없습니다.',
+    request:'Qwen이 요청 형식을 받아들이지 않았습니다.',
+    rate:'Qwen 요청이 일시적으로 제한됐습니다.',
+    provider:'Qwen 서버에서 일시적인 오류가 발생했습니다.',
+    timeout:'Qwen 응답 시간이 초과됐습니다.',
+    network:'시연 서버가 Qwen에 연결되지 않았습니다.',
+    offline:'시연 서버에서 분석 요청을 처리하지 못했습니다.',
+    upstream:'Qwen이 요청을 처리하지 못했습니다.',
+    incomplete:'Qwen 응답이 중간에 끝났습니다.',
+    format:'Qwen 응답이 예상한 형식과 달라 표시할 수 없습니다.',
+    empty:'Qwen이 빈 답변을 보냈습니다.',
+    evidence:'Qwen 응답에서 원문과 일치하는 근거를 확인하지 못했습니다.'
+  };
+  const kind=data.cause || data.error;
+  const exhausted=data.error==='limit' || data.remaining===0;
+  let error=Object.hasOwn(messages,kind) ? messages[kind] :
+    data.error==='wait' ? '같은 사례의 직전 요청이 아직 완료되지 않았거나 실패했습니다.' :
+    exhausted ? '' : '시연 서버에서 분석 결과를 받지 못했습니다.';
+  if(exhausted) error=(error+' 이 사례의 시연 호출 한도에 도달했습니다.').trim();
+  const seconds=Number.isInteger(data.retryAfter) && data.retryAfter>0 ? Math.min(data.retryAfter,86400) : 0;
+  return {error,exhausted,retryAt:seconds?Date.now()+seconds*1000:0};
+}
+let reviewClock;
+function updateReviewClock(){
+  clearTimeout(reviewClock);
+  let waiting=false;
+  for(const button of document.querySelectorAll('[data-qr-until]')){
+    const left=Math.ceil((Number(button.dataset.qrUntil)-Date.now())/1000);
+    if(left>0){
+      button.textContent=left+'초 후 재시도 가능';
+      waiting=true;
+    }else{
+      button.disabled=false;
+      button.textContent='다시 시도';
+      delete button.dataset.qrUntil;
+    }
+  }
+  if(waiting) reviewClock=setTimeout(updateReviewClock,1000);
+}
 function reviewPanel(p,turn=null){
   if(!publicAiReady || (!turn && AI본것.has(p.id)))return '';
   const code=sampleOf(p);
@@ -12635,8 +12684,14 @@ function reviewPanel(p,turn=null){
   if(state?.busy) {
     action='<button type="button" data-qr="cancel">그만 보기</button>';
     info='Qwen이 예시 기록에서 의학 용어를 정리하고 있습니다. 규칙 결과는 바로 확인할 수 있습니다.';
-  } else if(state?.error) info=state.error+' 규칙 결과와 직접 추가는 그대로 사용할 수 있습니다.';
-  else if(state?.rows){
+  } else if(state?.error) {
+    info=state.error+' 규칙 결과와 직접 추가는 그대로 사용할 수 있습니다.';
+    if(state.exhausted) action='';
+    else if(state.retryAt>Date.now()){
+      action='<button type="button" data-qr="start" disabled data-qr-until="'+state.retryAt+'" aria-live="off">재시도 대기 중</button>';
+      queueMicrotask(updateReviewClock);
+    }
+  } else if(state?.rows){
     action='';
     info=(state.cached?'저장된 AI 결과':'AI 분석 결과')+' · 원문 대조 후 확인하세요. 검사·협진 판정은 바뀌지 않습니다.';
   }
@@ -12659,6 +12714,8 @@ function refreshReviewPanel(){
 async function startReview(p){
   const code=sampleOf(p);
   if(!publicAiReady || !code || activeReview || reviewState.get(p)?.rows) return;
+  const previous=reviewState.get(p);
+  if(previous?.exhausted || previous?.retryAt>Date.now()) return;
   const job={patient:p,abort:new AbortController()};
   activeReview=job;
   reviewState.set(p,{busy:true});
@@ -12672,8 +12729,8 @@ async function startReview(p){
     });
     const obj=await r.json();
     if(!r.ok) {
-      const messages={disabled:'시연 서버의 Qwen API 키가 아직 설정되지 않았습니다.',limit:'이 사례의 시연 호출 한도에 도달했습니다.',wait:'잠시 후 다시 시도하세요.'};
-      throw Object.assign(Error(),{notice:messages[obj.error]});
+      if(activeReview===job && sampleOf(p)===code && 현재()===p) reviewState.set(p,reviewProblem(obj));
+      return;
     }
     if(obj.model!=='qwen3.5-flash' || obj.code!==code || !Array.isArray(obj.matches) ||
        !obj.matches.length || obj.matches.length>20) throw Error();
@@ -12686,7 +12743,12 @@ async function startReview(p){
     if(activeReview===job && sampleOf(p)===code && 현재()===p)
       reviewState.set(p,{rows:obj.matches,cached:obj.cached===true});
   } catch(e) {
-    if(activeReview===job) reviewState.set(p,{error:e.notice || 'AI 결과를 확인할 수 없습니다.'});
+    if(activeReview===job){
+      const error=job.abort.signal.aborted ? '시연 서버의 응답 시간이 초과됐습니다.' :
+        e instanceof TypeError ? '시연 서버에 연결할 수 없습니다. 네트워크를 확인해 주세요.' :
+        '분석 결과가 원문 또는 응답 형식과 일치하지 않아 표시하지 않았습니다.';
+      reviewState.set(p,{error});
+    }
   } finally {
     clearTimeout(timer);
     if(activeReview===job) {

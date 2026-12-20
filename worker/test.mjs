@@ -55,8 +55,23 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
     assert.equal((await (await ask(mf)).json()).cached,true);
     assert.equal(calls.length,1);
     for (const c of 'bcd') assert.equal((await ask(mf,c)).status,200);
-    assert.equal((await ask(mf,'e')).status,503);
-    assert.equal((await (await ask(mf,'e')).json()).error,'wait');
+    const rate=await ask(mf,'e');
+    assert.equal(rate.status,429);
+    assert.equal((await rate.json()).error,'rate');
+    const second=await ask(mf,'e');
+    const wait=await second.json();
+    assert.equal(wait.error,'wait');
+    assert.equal(wait.cause,'rate');
+    assert.equal(wait.remaining,2);
+    assert.ok(wait.retryAfter>0 && wait.retryAfter<=30);
+    assert.equal(second.headers.get('Retry-After'),String(wait.retryAfter));
+    const history=await (await mf.dispatchFetch('https://demo.invalid/api/status/e')).json();
+    assert.equal(history.cause,'rate');
+    assert.equal(history.state,'failed');
+    assert.equal(history.remaining,2);
+    const done=await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json();
+    assert.equal(done.state,'cached');
+    assert.ok(!Object.hasOwn(done,'result'));
     assert.equal(calls.length,5);
     for (const [i,{auth,url,data}] of calls.entries()){
       assert.equal(auth,'Bearer fake-for-unit-tests');
@@ -66,13 +81,15 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
       assert.doesNotMatch(JSON.stringify(data),/환자|[0-9]{8}/);
     }
     // Simulate elapsed cooldown without waiting for real time.
-    const copy=readFileSync('worker.mjs','utf8').replace('now-row.updated<30000','now-row.updated<0');
+    const copy=readFileSync('worker.mjs','utf8').replace('const COOLDOWN_MS=30000','const COOLDOWN_MS=0');
     const fail=new Miniflare({compatibilityDate:'2026-04-01',modules:true,script:copy,scriptPath:'worker.mjs',
       bindings:{QWEN_API_KEY:'test'},durableObjects:{REVIEWS:{className:'Reviews',useSQLite:true}},
       outboundService:()=>new Response(null,{status:500})});
     try {
       for(let i=0;i<3;i++)assert.equal((await ask(fail)).status,503);
-      assert.equal((await ask(fail)).status,429);
+      const exhausted=await ask(fail);
+      assert.equal(exhausted.status,429);
+      assert.deepEqual(await exhausted.json(),{error:'limit',cause:'provider',remaining:0});
     } finally{await fail.dispose()}
   } finally {await mf.dispose()}
 });
@@ -90,4 +107,51 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
       assert.equal(calls,0);
     } finally {await mf.dispose()}
   }
+});
+
+test('오류 응답은 고정된 분류만 반환하고 원문과 키를 포함하지 않는다',async()=>{
+  for(const [status,code,kind] of [
+    [400,'InvalidParameter','request'], [401,'invalid_api_key','auth'],
+    [403,'Model.AccessDenied','permission'], [403,'Arrearage','billing'],
+    [403,'AllocationQuota.FreeTierOnly','quota'], [404,'model_not_found','model'],
+    [429,'Throttling','rate'], [429,'BudgetLimitExceeded','billing'], [500,'InternalError','provider']
+  ]){
+    await assert.rejects(requestReview('test-credential',notes.a,terms,async()=>Response.json(
+      {error:{code,message:'sk-private-value'}},{status,headers:{'Retry-After':'45'}})),
+      e=>e.kind===kind && e.message===kind && e.retrySeconds===45);
+  }
+  await assert.rejects(requestReview('demo',notes.a,terms,async()=>{throw new DOMException('expired','TimeoutError')}),e=>e.kind==='timeout');
+  await assert.rejects(requestReview('demo',notes.a,terms,async()=>{throw Error('failed')}),e=>e.kind==='network');
+});
+test('형식이 달라도 원문과 표준 용어를 검증하고 실제 입력에 없는 근거는 폐기한다',async()=>{
+  const answer=content=>async()=>Response.json({choices:[{finish_reason:'stop',message:{content}}]});
+  const content='```json\n'+JSON.stringify({matches:[{label:'hypertension',evidence:'htn'},['Amlodipine','Amlodipine 99 mg'],['Unruptured cerebral aneurysm','Unruptured cerebral aneurysm']]})+'\n```';
+  assert.deepEqual(await requestReview('test',notes.a,terms,answer(content)),[[0,'HTN'],[1,'Unruptured cerebral aneurysm']]);
+  assert.deepEqual(verify(notes.e,terms,[['Aspirin','Aspirin']]),[[terms.findIndex(t=>t[0]==='Aspirin'),'Aspirin']]);
+  await assert.rejects(requestReview('test',notes.a,terms,answer('{"matches":[["Hypertension","Made up"]]}')),e=>e.kind==='evidence');
+  await assert.rejects(requestReview('test',notes.a,terms,answer('not json')),e=>e.kind==='format');
+});
+test('상태 조회는 모델을 호출하지 않고 재시도 중에도 인증 오류와 대기 시간을 보존한다',async()=>{
+  let count=0;
+  const mf=runtime('test-credential',async()=>{
+    count++;
+    return Response.json({error:{code:'invalid_api_key',message:'sk-private-value'}},{status:401});
+  });
+  try{
+    const check=()=>mf.dispatchFetch('https://demo.invalid/api/status/a');
+    assert.equal((await (await check()).json()).state,'unused');
+    assert.equal(count,0);
+    const first=await (await ask(mf)).json();
+    assert.equal(first.error,'auth');
+    assert.equal(first.remaining,2);
+    const again=await (await ask(mf)).json();
+    assert.equal(again.error,'wait');
+    assert.equal(again.cause,'auth');
+    assert.equal(again.remaining,2);
+    const status=await (await check()).json();
+    assert.equal(status.cause,'auth');
+    assert.equal(status.configured,true);
+    assert.equal(count,1);
+    assert.doesNotMatch(JSON.stringify([first,again,status]),/sk-private-value|test-credential|HTN/);
+  }finally{await mf.dispose()}
 });
