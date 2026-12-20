@@ -6,7 +6,7 @@
 <title>Preop Copilot · 수술 전 평가 시연</title>
 <meta name="preop-source" content="c1af2f20985ee531fc9d2f00a76c989d53cbfc49">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src https://playground.hannah-ko-2019.workers.dev; object-src 'none'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="data:,">
 <style>
 /* ─────────────────────────────────────────────
@@ -1522,6 +1522,18 @@ body:has(#onePasteBack.on){overflow:hidden}
   #screen-cal .cell .nline{white-space:normal;padding-inline:2px}
   #screen-cal .cell .nline .nm{white-space:nowrap}
 }
+</style><meta name="referrer" content="no-referrer"><style>.qr-review{background:#f3faf9;border:1px solid #c2dfd9;border-radius:8px;padding:10px;margin:10px 0;font-size:12px;line-height:1.55;overflow-wrap:anywhere;color:#173d3b}
+.qr-review .qr-header{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.qr-review .qr-header strong{font-weight:700;font-size:13px;color:#065d55}
+.qr-review button{background:#006556;border:1px solid #006556;border-radius:5px;color:white;font:inherit;font-weight:bold;padding:4px 8px;cursor:pointer}
+.qr-review button:hover{background:#004839}
+.qr-review small{display:block;font-size:11px;line-height:1.55;color:#405e60;margin-top:5px}
+.qr-review .qr-line{border-top:1px solid #cde4e0;margin-top:6px;padding-top:6px}
+.qr-review .qr-line span{display:block;color:#435d64}
+.qr-review .qr-line button{font-size:11px;background:white;color:#006556;padding:1px 6px;margin-left:4px}
+.qr-review .qr-line button:hover{background:#d4f2e9}
+.qr-review .qr-line b{font-weight:700}
+.qr-review .qr-error{color:#894814}
 </style></head>
 <body><header id="contest">
 <div class="bar">
@@ -10305,7 +10317,9 @@ function 할일옮기기(곳) {
 
 function openEval(id) {
   if (챗대화.length && 챗환자 !== id) 챗비우기();   // 앞 환자에게 물은 대화가 이 환자 것처럼 보이지 않게
+  if (curPt!==id) stopReview();
   curPt = id;
+  void checkPublicAi();
   머리옮기기('evalHead');
   할일옮기기('eval');
   renderEval();
@@ -10315,6 +10329,7 @@ function openEval(id) {
   메모칸맞추기();     // 숨어 있을 때 그리면 글 높이를 못 잰다 — 화면이 보인 뒤 다시 맞춘다
 }
 function showCal() {
+  stopReview();
   화면보이기('screen-cal');
   demoUpdate();
   renderCal();      /* 다른 화면에서 날짜를 고쳤을 수 있으니 다시 그린다 */
@@ -11378,7 +11393,7 @@ async function 모델상태보이기() {
    모델이 없거나 막혀 있으면 규칙으로 찾은 답과 원문 줄만 보인다.
    대화는 저장하지 않는다 (파일에도 브라우저에도). 다른 환자를 열면 비운다. 고른 모델도 페이지를 닫으면 잊는다.
    ══════════════════════════════════════════ */
-const 부르기 = async () => { throw new Error('시연본은 서버에 연결하지 않습니다.'); };   // chat 층이 이것으로 127.0.0.1 만 부른다
+const 부르기 = async () => { throw new Error('일반 대화는 외부로 보내지 않습니다.'); };   // chat 층이 이것으로 127.0.0.1 만 부른다
 const 챗글 = v => String(v ?? '').trim();
 /* 브라우저 내장 모델 — Chrome 은 Gemini Nano. Edge 에도 같은 창구(LanguageModel)가 있지만 모델이 다르다 */
 const 내장모델 = /\bEdg\//.test(navigator.userAgent)
@@ -11573,7 +11588,7 @@ function 확인할것글(지금 = 지금정리()) {
     ${정리.글.length ? `<div class="ps">${찾은뜻몸(정리.글)}</div>`
       : `<div class="vf-empty">${esc(칸이름)} 글에서 찾은 말이 아직 없어요.</div>`}
     ${밖병력글(p)}
-    ${AI칸글(p, 정리)}
+    ${reviewPanel(p) || AI칸글(p, 정리)}
     ${직접칸글(p)}
     <div class="vf-sub" style="margin-top:12px">아직 없는 값 <small>넣으면 규칙이 더 봐요</small></div>
     ${없는값.length ? `<div class="ps"><div class="ps-misslist">${없는값.map(x =>
@@ -11852,6 +11867,7 @@ function 챗정리그리기() {
   const el = document.getElementById('chatSum');
   if (el) el.outerHTML = 정리글(지금);
   if (지금 && !챗끊개) demoRefreshAnswers(지금.p);
+  refreshReviewPanel();
 }
 
 /* 한 턴 — 질문 · 판단 흐름 · 답 · 알림 · 원문 줄(접힘) · 숫자 확인.
@@ -11874,6 +11890,7 @@ function 챗한턴(t, i) {
       ${t.알림 ? `<div class="ca-note">${esc(t.알림)}</div>` : ''}
       ${줄들.length ? `<details class="ca-src" data-turn="${i}"${t.원문열림 ? ' open' : ''}><summary>${머리}</summary>${줄들.join('')}</details>` : ''}
       ${챗검사줄(t.검사)}
+      ${i===챗대화.length-1 && curPt && 챗환자===curPt ? reviewPanel(현재(),t) : ""}
     </div>`;
 }
 
@@ -11912,7 +11929,7 @@ function 챗모델표시(문제) {
     글칸.textContent = '규칙 답변 · 내장 AI 미연결';
     el.title = `${문제} — 눌러서 이 PC 의 모델을 다시 찾습니다`;
   } else {
-    글칸.textContent = '규칙 답변 · 내장 AI 선택';
+    글칸.textContent = '규칙 답변 · 브라우저 AI 선택';
     el.title = '이 PC에서 사용 가능한 내장 모델을 선택하면 일반 질문에 AI가 답합니다.';
   }
 }
@@ -12233,7 +12250,7 @@ let 오류 = '';
 
 const io = P.browserIO();
 
-function 고침() { 안저장 = true; 파일바(); }
+function 고침() { 안저장 = true; 파일바(); if (curPt && !sampleOf(현재())) refreshReviewPanel(); }
 
 function 파일바() {
   const bar = document.getElementById('filebar');
@@ -12553,7 +12570,139 @@ function virtualPatients() {
     return p;
   });
 }
+const publicAiEndpoint="https://playground.hannah-ko-2019.workers.dev";
+// Only the fixed demo makes a key-free status check. No inference until the visitor asks.
+let publicAiReady=false, nextStatusCheck=0;
+async function checkPublicAi(){
+  if(location.origin!=='https://tjwjdl23.github.io' || publicAiReady ||
+    Date.now()<nextStatusCheck || !sampleOf(현재())) return;
+  nextStatusCheck=Date.now()+30000;
+  try{
+    const res=await fetch(publicAiEndpoint+'/api/status',{
+      cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+      redirect:'error',signal:AbortSignal.timeout(4500)
+    });
+    if(!res.ok || !res.headers.get('content-type')?.includes('application/json'))return;
+    const status=await res.json();
+    publicAiReady=status?.app==='preop-copilot' && status.model==='qwen3.5-flash' && status.configured===true;
+  }catch{return;}
+  if(publicAiReady && curPt && sampleOf(현재())){
+    챗정리그리기();
+    if(!챗끊개 && 챗대화.length && 챗환자===curPt)챗그리기();
+  }
+}
+const publicAiTerms=[["Hypertension", "고혈압", "HTN", "ca ne med", "htn"], ["Unruptured cerebral aneurysm", "미파열 뇌동맥류", "cerebral aneurysm", "pft", "cerebral-aneurysm"], ["Amlodipine", "암로디핀", "Amlodipine", "ca med", "antihypertensive"], ["Chronic obstructive pulmonary disease", "만성 폐쇄성 폐질환", "COPD", "pft", "copd"], ["Dyspnea on exertion", "운동 시 호흡곤란", "DOE", "pft ca", "cardiac-symptom"], ["Former smoker", "과거 흡연", "Ex-smoker", "pft ca", ""], ["Tiotropium", "티오트로퓸", "Tiotropium", "pft med", ""], ["Salbutamol", "살부타몰", "Salbutamol", "pft med", ""], ["Allergic rhinitis", "알레르기 비염", "Allergic rhinitis", "pft", ""], ["Cetirizine", "세티리진", "Cetirizine", "med", ""], ["Type 2 diabetes mellitus", "제2형 당뇨병", "Type 2 DM", "dm ne med", "dm"], ["Chronic kidney disease stage 3b", "만성콩팥병 3b기", "CKD stage 3b", "ne", ""], ["Insulin glargine", "인슐린 글라진", "Insulin glargine", "dm med", "insulin"], ["Linagliptin", "리나글립틴", "Linagliptin", "dm med", "oral-hypoglycemic"], ["Parkinson's disease", "파킨슨병", "Parkinson's disease", "med", "parkinson"], ["Coronary artery disease", "관상동맥질환", "CAD", "ca", "ihd"], ["Percutaneous coronary intervention", "관상동맥 중재술 이력", "PCI", "ca med", "pci"], ["Drug-eluting stent", "약물방출 스텐트", "DES", "ca med", "pci"], ["Benign prostatic hyperplasia", "전립선 비대증", "BPH", "med", ""], ["Levodopa/Carbidopa", "레보도파·카비도파", "Levodopa/Carbidopa", "med", ""], ["Aspirin", "아스피린", "Aspirin", "med ca", "antiplatelet"], ["Atorvastatin", "아토르바스타틴", "Atorvastatin", "med ca", ""], ["Tamsulosin", "탐스로신", "Tamsulosin", "med", ""]];
+// Public demonstration. This is deliberately independent of the free-text chat transport.
+const originalCases=new WeakMap(), reviewState=new WeakMap();
+const caseSignature=p=>JSON.stringify([p.name,p.emr,p.age,p.sex,p.dx,p.opName,p.ul,p.selfMed]);
+function sampleOf(p) {
+  const ref=p && originalCases.get(p);
+  return ref && ref.signature===caseSignature(p) ? ref.code : null;
+}
+let activeReview=null;
+function stopReview(){
+  if(!activeReview) return;
+  const old=activeReview;
+  activeReview=null;
+  old.abort.abort();
+  reviewState.delete(old.patient);
+}
+function reviewPanel(p,turn=null){
+  if(!publicAiReady || (!turn && AI본것.has(p.id)))return '';
+  const code=sampleOf(p);
+  if (!code) return '';
+  const state=reviewState.get(p);
+  const topics=turn?.찾은?.흐름?.map(x=>x.id)||[];
+  const showAll=topics.length>1 || !turn;
+  if(turn && !topics.some(x=>['pft','ca','ne','med','dm'].includes(x))) return '';
+  const lines=(state?.rows||[]).filter(([id])=>showAll ||
+      publicAiTerms[id][3].split(' ').some(tag=>topics.includes(tag)));
+  const title=turn?'관련 병력 근거':'병력 · 자가약 정리';
+  let action='<button type="button" data-qr="start">'+(state?.error?'다시 시도':turn?'Qwen으로 근거 찾기':'AI로 한 번 더 보기')+'</button>';
+  let info='기본 가상 사례 코드만 전송합니다. 직접 입력한 내용과 대화는 보내지 않습니다.';
+  if(state?.busy) {
+    action='<button type="button" data-qr="cancel">그만 보기</button>';
+    info='Qwen이 예시 기록에서 의학 용어를 정리하고 있습니다. 규칙 결과는 바로 확인할 수 있습니다.';
+  } else if(state?.error) info=state.error+' 규칙 결과와 직접 추가는 그대로 사용할 수 있습니다.';
+  else if(state?.rows){
+    action='';
+    info=(state.cached?'저장된 AI 결과':'AI 분석 결과')+' · 원문 대조 후 확인하세요. 검사·협진 판정은 바뀌지 않습니다.';
+  }
+  const rows=lines.map(([id,quote])=>{
+    const [en,ko,,,rule]=publicAiTerms[id];
+    const added=p.extraFindings.some(x=>x.이름===ko);
+    const btn=turn || rule ? '' : added ? ' · 추가됨' : '<button type="button" data-qr="add" data-index="'+id+'">검토 목록에 추가</button>';
+    return '<div class="qr-line"><b>'+esc(ko)+'</b> · '+esc(en)+btn+'<span>원문 「'+esc(quote)+'」</span></div>';
+  }).join('');
+  const empty=state?.rows && !lines.length?'<small>이 주제와 연결된 AI 근거가 없습니다. 위의 규칙 판정을 확인하세요.</small>':'';
+  return '<div class="qr-review" aria-live="polite"><div class="qr-header"><strong>Qwen3.5-Flash · '+title+'</strong>'+action+'</div><small class="'+(state?.error?'qr-error':'')+'">'+esc(info)+'</small>'+rows+empty+'</div>';
+}
+function refreshReviewPanel(){
+  const p=curPt && 현재();
+  if(activeReview && (p!==activeReview.patient || !sampleOf(p))) stopReview();
+  const panel=document.querySelector('#chatScroll .qr-review');
+  if(panel) panel.outerHTML=p && 챗환자===curPt ? reviewPanel(p,챗대화.at(-1)) : '';
+  if(!sampleOf(p)) document.querySelector('#vfBody .qr-review')?.remove();
+}
+async function startReview(p){
+  const code=sampleOf(p);
+  if(!publicAiReady || !code || activeReview || reviewState.get(p)?.rows) return;
+  const job={patient:p,abort:new AbortController()};
+  activeReview=job;
+  reviewState.set(p,{busy:true});
+  챗정리그리기();
+  const timer=setTimeout(()=>job.abort.abort(),27000);
+  try{
+    // No body, query, referrer, credentials, or forwarding of the free-text question.
+    const r=await fetch(publicAiEndpoint+'/api/review/'+code,{
+      method:'POST',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
+      redirect:'error',signal:job.abort.signal
+    });
+    const obj=await r.json();
+    if(!r.ok) {
+      const messages={disabled:'시연 서버의 Qwen API 키가 아직 설정되지 않았습니다.',limit:'이 사례의 시연 호출 한도에 도달했습니다.',wait:'잠시 후 다시 시도하세요.'};
+      throw Object.assign(Error(),{notice:messages[obj.error]});
+    }
+    if(obj.model!=='qwen3.5-flash' || obj.code!==code || !Array.isArray(obj.matches) ||
+       !obj.matches.length || obj.matches.length>20) throw Error();
+    for(const pair of obj.matches){
+      if(!Array.isArray(pair)||pair.length!==2) throw Error();
+      const [i,q]=pair;
+      if(!Number.isInteger(i)||!publicAiTerms[i]||typeof q!=='string'||q.length>72||
+        !q.includes(publicAiTerms[i][2]) || !(p.ul.includes(q)||p.selfMed.includes(q))) throw Error();
+    }
+    if(activeReview===job && sampleOf(p)===code && 현재()===p)
+      reviewState.set(p,{rows:obj.matches,cached:obj.cached===true});
+  } catch(e) {
+    if(activeReview===job) reviewState.set(p,{error:e.notice || 'AI 결과를 확인할 수 없습니다.'});
+  } finally {
+    clearTimeout(timer);
+    if(activeReview===job) {
+      activeReview=null;
+      if(reviewState.get(p)?.busy) reviewState.delete(p);
+      if(curPt===p.id) 챗정리그리기();
+    }
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button[data-qr]');
+  if(!button || !curPt) return;
+  const p=현재();
+  if(!sampleOf(p)) return;
+  if(button.dataset.qr==='start') return void startReview(p);
+  if(button.dataset.qr==='cancel'){stopReview();챗정리그리기();return;}
+  if(button.dataset.qr!=='add') return;
+  const row=reviewState.get(p)?.rows?.find(([id])=>id===Number(button.dataset.index));
+  if(!row) return;
+  const [,name,,,rule]=publicAiTerms[row[0]];
+  if(rule) return;
+  if(D.밖병력더하기(p,{이름:name,칸:p.ul.includes(row[1])?'UL':'자가약',조각:row[1],어디서:'AI'})){
+    고침();챗정리그리기();
+  }
+});
+
 PATIENTS=virtualPatients();
+PATIENTS.forEach((p,i)=>originalCases.set(p,{code:'abcde'[i],signature:caseSignature(p)}));
 demoCount=PATIENTS.length;
 cursor=new Date(PATIENTS[0].op+'T12:00:00');
 selected=PATIENTS[0].op;
