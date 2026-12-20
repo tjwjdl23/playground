@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { allowedOrigin, gate, codes, MODEL, requestReview, ReviewFailure } from './review.mjs';
+import { allowedOrigin, gate, codes, MODEL, requestReview, checkConnection, ReviewFailure } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 const MAX_ATTEMPTS=3;
@@ -17,6 +17,14 @@ export default {
     const configured=!!env.QWEN_API_KEY?.trim();
     if (request.method==='GET' && !url.search && url.pathname==='/api/status') {
       return Response.json({app:'preop-copilot',model:MODEL,configured},{headers});
+    }
+    // Explicit link only. Normal page views and status checks do not contact Qwen.
+    if(request.method==='GET' && !url.search && url.pathname==='/api/connection'){
+      if(!configured) return Response.json({cause:'disabled'},{headers});
+      try {
+        const outcome=await instanceFor(env).connection();
+        return Response.json({modelList:outcome.cause===null?'ok':'unverified',...outcome},{headers});
+      } catch {return Response.json({cause:'offline'},{status:503,headers});}
     }
     // This read-only check never starts a review or returns any model output.
     const diagnostic=url.pathname.match(/^\/api\/status\/([a-e])$/);
@@ -58,6 +66,24 @@ export class Reviews extends DurableObject {
     const retryAfter=row?.result || !remaining ? 0 : Math.max(0,Math.ceil((retryAt-Date.now())/1000));
     return {remaining,retryAfter,cause:row?.kind??null,result:row?.result};
   }
+  async connection(){
+    // One shared check per minute and at most 12 daily, including restarts.
+    // No key, workspace ID, response, or account model list is persisted.
+    if(this.checking) return this.checking;
+    const now=Date.now(), day=Math.floor(now/86400000);
+    this.db.exec('CREATE TABLE IF NOT EXISTS connection_check (id INTEGER PRIMARY KEY, checked INTEGER, count INTEGER)');
+    const last=this.db.exec('SELECT checked,count FROM connection_check WHERE id=1').toArray()[0];
+    if(last && last.checked+60000>now)
+      return this.lastCheck ?? {cause:'wait',retryAfter:Math.ceil((last.checked+60000-now)/1000)};
+    const count=last && Math.floor(last.checked/86400000)===day ? last.count : 0;
+    if(count>=12) return {cause:'check_limit'};
+    this.db.exec('INSERT OR REPLACE INTO connection_check(id,checked,count) VALUES(1,?,?)',now,count+1);
+    this.checking=checkConnection(this.env.QWEN_API_KEY,this.env.QWEN_WORKSPACE_ID);
+    try {
+      this.lastCheck=await this.checking;
+      return this.lastCheck;
+    } finally {this.checking=null;}
+  }
   async diagnose(code){
     const {remaining,retryAfter,cause,result}=this.#snapshot(code);
     const state=result?'cached':this.pending.has(code)?'running':!remaining?'limit':cause?'failed':
@@ -81,7 +107,7 @@ export class Reviews extends DurableObject {
     this.db.exec('INSERT INTO reviews(id,attempts,updated) VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1,updated=excluded.updated',code,now);
     await this.ctx.storage.sync();
     try {
-      const matches=await requestReview(this.env.QWEN_API_KEY,notes[code],terms);
+      const matches=await requestReview(this.env.QWEN_API_KEY,notes[code],terms,fetch,this.env.QWEN_WORKSPACE_ID);
       this.db.exec('UPDATE reviews SET result=? WHERE id=?',JSON.stringify(matches),code);
       this.db.exec('DELETE FROM failures WHERE id=?',code);
       return {code,model:MODEL,matches,cached:false};

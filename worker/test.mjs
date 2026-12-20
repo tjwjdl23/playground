@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';
-import { allowedOrigin, verify, requestReview } from './review.mjs';
+import { allowedOrigin, verify, requestReview, checkConnection } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 test('실제 예시 원문과 근거가 불일치하면 무시',async()=>{
@@ -112,7 +112,7 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
 test('오류 응답은 고정된 분류만 반환하고 원문과 키를 포함하지 않는다',async()=>{
   for(const [status,code,kind] of [
     [400,'InvalidParameter','request'], [401,'invalid_api_key','auth'],
-    [403,'Model.AccessDenied','permission'], [403,'Arrearage','billing'],
+    [403,'Model.AccessDenied','model_permission'], [403,'AccessDenied','permission'], [403,'Arrearage','billing'],
     [403,'AllocationQuota.FreeTierOnly','quota'], [404,'model_not_found','model'],
     [429,'Throttling','rate'], [429,'BudgetLimitExceeded','billing'], [500,'InternalError','provider']
   ]){
@@ -154,4 +154,41 @@ test('상태 조회는 모델을 호출하지 않고 재시도 중에도 인증 
     assert.equal(count,1);
     assert.doesNotMatch(JSON.stringify([first,again,status]),/sk-private-value|test-credential|HTN/);
   }finally{await mf.dispose()}
+});
+
+test('연결 점검은 모델 목록만 조회하고 호출 횟수와 응답 원문을 보호한다',async()=>{
+  let calls=0;
+  const mf=runtime('test-key',async req=>{
+    calls++;
+    assert.equal(req.method,'GET');
+    assert.equal(req.url,'https://dashscope-intl.aliyuncs.com/api/v1/models?page_no=1&page_size=1');
+    assert.equal(req.headers.get('Authorization'),'Bearer test-key');
+    assert.equal(req.body,null);
+    return Response.json({output:{models:[{id:'private-model'}]}});
+  });
+  try{
+    const url='https://demo.invalid/api/connection';
+    const check=async()=> (await mf.dispatchFetch(url)).json();
+    assert.equal((await mf.dispatchFetch(url+'?url=x')).status,404);
+    assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,404);
+    assert.equal(calls,0);
+    const outcomes=await Promise.all([check(),check(),check()]);
+    for (const result of [...outcomes,await check()]) assert.deepEqual(result,{modelList:'ok',cause:null});
+    assert.equal(calls,1);
+    assert.equal((await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json()).remaining,3);
+  }finally{await mf.dispose()}
+});
+test('정해진 싱가포르 주소에만 연결하고 403 오류 원문을 표시하지 않는다',async()=>{
+  const reject=message=>async()=>Response.json({error:{code:'AccessDenied',message:message+' private-key'}},{status:403});
+  for(const [message,cause] of [['IP not allowed','ip'],['service not activated','activation'],['invalid workspace','workspace'],['account suspended','account'],['insufficient balance','billing'],['access to this model is forbidden','model_permission']]){
+    assert.deepEqual(await checkConnection('test',undefined,reject(message)),{cause});
+  }
+  assert.deepEqual(await checkConnection('sk-ws-test','',reject('denied')),{cause:'permission',checkWorkspace:true});
+  let calls=0;
+  const probe=async (url,options)=>{calls++;assert.equal(options.redirect,'manual');assert.equal(url,'https://ws-sample.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models');return Response.json({data:[]})};
+  assert.deepEqual(await checkConnection('test','ws-sample',probe),{cause:null});
+  for(const id of ['ws-sample.invalid','ws-sample/path','ws-sample@other.test','ws-test:83'])
+    assert.deepEqual(await checkConnection('test',id,probe),{cause:'workspace'});
+  assert.deepEqual(await checkConnection('sk-sp-example',undefined,probe),{cause:'plan'});
+  assert.equal(calls,1);
 });
