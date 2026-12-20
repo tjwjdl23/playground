@@ -800,7 +800,13 @@ body.끄는중 .start-drop .drop-over { display: inline; }
 }
 /* 답을 기다리는 중 — 누르면 멈춘다 */
 .chat-go.stop { background: #fff; border-color: var(--line); color: var(--ink); }
-.chat-foot { font-size: 10.5px; line-height: 1.4; color: var(--ink-dim); padding: 0 10px 8px; }
+.chat-foot { font-size: 10.5px; line-height: 1.45; color: var(--ink-dim); padding: 0 10px 8px; word-break: keep-all; }
+.chat-llm-note {
+  margin: 1px 0 5px; padding: 6px 8px; border-radius: 5px;
+  background: #eff8f6; color: #254641; font-size: 11.5px; line-height: 1.5;
+}
+.chat-llm-note strong { color: #006656; }
+.chat-llm-note div + div { margin-top: 2px; }
 
 /* 협진 칸 — 한 칸 220px 이상으로, 폭에 들어가는 만큼 나란히 (평가화면 폭에서는 3칸) */
 .row-depts {
@@ -1851,7 +1857,13 @@ body:has(#onePasteBack.on){overflow:hidden}
           <input class="chat-in" id="chatIn" placeholder="규칙 표에 물어보기 — 예: K 5.3이면?" aria-label="규칙 표에 물어보기" autocomplete="off">
           <button class="chat-go" id="chatGo" type="button">묻기</button>
         </div>
-        <div class="chat-foot">규칙 표 · 참조표에 있는 줄로만 답해요 · 이름 · 등록번호는 모델에 안 보내요 · 최종 판단은 의료진</div>
+        <div class="chat-foot">
+          <div class="chat-llm-note" role="note" aria-label="AI 사용 안내">
+            <div><strong>웹 시연판</strong>은 병력 분석에 API로 연결된 LLM을 사용합니다.</div>
+            <div><strong>실제 프로그램</strong>은 PC에 설치된 로컬 LLM만 사용합니다.</div>
+          </div>
+          규칙 표·참조표 기반 · 이름·등록번호 미전송 · 최종 판단은 의료진
+        </div>
       </div>
     </div>
 
@@ -11976,7 +11988,7 @@ function 챗메뉴그리기() {
   box.innerHTML = `<div class="cp-head">모델 바꾸기</div>
     <div class="cp-list">${m.후보들.map(한줄).join('')}</div>
     ${알림.filter(Boolean).map(t => `<div class="cp-note">${esc(t)}</div>`).join('')}
-    <div class="cp-foot"><span>모두 이 PC 안에서만 돌아요</span>
+    <div class="cp-foot"><span>이 메뉴의 모델은 PC 안에서만 실행됩니다.</span>
       <button type="button" class="cp-again"${m.찾는중 ? ' disabled' : ''}>다시 찾기</button></div>`;
   box.hidden = false;
 }
