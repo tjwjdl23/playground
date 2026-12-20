@@ -1473,8 +1473,7 @@ body:has(#deptBack.on){overflow:hidden}
 @media(max-width:480px){
  #screen-cal .legend{display:none}
  #screen-cal .cal-head{justify-content:space-between}
- #screen-cal .cell .nline .nm{font-size:0}
- #screen-cal .cell .nline .nm::after{content:'수술';font-size:10px}
+ #screen-cal .cell .nline .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #deptBack .mfoot{justify-content:center}
 }
 /* 공개 시연의 작은 화면에서도 붙여넣기, 미리보기, 반영을 한 창에서 사용한다. */
@@ -1525,7 +1524,7 @@ body:has(#onePasteBack.on){overflow:hidden}
 <strong><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linejoin="round" aria-hidden="true"><path d="M0 13h7l3-6 4 13 4-18 4 11h4"/><circle cx="28" cy="13" r="2.4"/></svg>Preop Copilot</strong>
 <span class="warning">가상 환자 전용 · 실제 환자 정보 입력 금지</span>
 <button id="demoDept" type="button" aria-haspopup="dialog" hidden>수술과 선택</button>
-<button id="reset-demo" title="이 탭에 입력한 가상 환자와 일정을 모두 비웁니다">초기화</button>
+<button id="reset-demo" title="추가·수정한 내용을 지우고 가상 환자 5명으로 초기화합니다">초기화</button>
 </div>
 </header>
 
@@ -12464,9 +12463,94 @@ new window.ResizeObserver(()=>{
   챗칸맞추기();
 }).observe(demoHeader);
 demoEl('reset-demo').onclick=()=>{
-  if ((!PATIENTS.length && !안저장) || confirm('이 탭의 가상 환자와 입력 내용을 모두 지울까요?')) location.reload();
+  if ((!PATIENTS.length && !안저장) || confirm('추가·수정한 내용을 지우고 처음의 가상 환자 5명으로 돌아갈까요?')) location.reload();
 };
 demoEl('demoDept').onclick=demoDepartment;
+/* 공개판 예시 5건. 병력·약물·검사·판독은 모두 가상 자료이며 확인과 협진 초안은 비워 둔다. */
+function virtualPatients() {
+  const cases = [
+    {
+      name:'김환자', sex:'F', age:72,
+      dx:'Lumbar spinal stenosis, L4–5', opName:'L4–5 decompression',
+      ul:'HTN on med\nUnruptured cerebral aneurysm (Lt. MCA, 4 mm)\n- NS f/u 중, 최근 MRA상 크기 변화 없음',
+      selfMed:'Amlodipine 5 mg qd',
+      blood:{WBC:6.12, Hb:12.7, PLT:239, PT_INR:0.97, aPTT:30.5, Na:140, K:4.3, Cl:104, BUN:16.2, Cr:0.78, eGFR:81, Glucose:98, HbA1c:5.6, AST:23, ALT:18},
+      cxr:'No active lung lesion.', ecg:'Normal sinus rhythm.'
+    },
+    {
+      name:'박환자', sex:'M', age:54,
+      dx:'Cervical myelopathy, C5–6', opName:'ACDF C5–6',
+      ul:'COPD (PU f/u), 흡입제 사용 중\n- 평지 보행 시 괜찮으나 계단 2층 오르면 DOE\n- Ex-smoker, 30 PY, 2년 전 금연',
+      selfMed:'Tiotropium inhaler qd\nSalbutamol inhaler prn',
+      blood:{WBC:7.31, Hb:15.1, PLT:263, PT_INR:1.01, aPTT:31.8, Na:139, K:4.1, Cl:102, BUN:13.7, Cr:0.93, eGFR:98, Glucose:95, HbA1c:5.5, AST:26, ALT:32},
+      cxr:'Hyperinflation of both lungs.', ecg:'Normal sinus rhythm.'
+    },
+    {
+      name:'이환자', sex:'F', age:29,
+      dx:'Herniated lumbar disc, L5–S1, Rt.', opName:'Rt. L5–S1 microdiscectomy',
+      ul:'Allergic rhinitis, 환절기에만 간헐적 증상\n그 외 특이 기저력 없음',
+      selfMed:'Cetirizine 10 mg prn',
+      blood:{WBC:5.87, Hb:13.4, PLT:286, PT_INR:0.95, aPTT:29.6, Na:141, K:4.0, Cl:105, BUN:11.2, Cr:0.68, eGFR:121, Glucose:88, HbA1c:5.1, AST:17, ALT:14},
+      cxr:'Both lungs are clear.', ecg:'Normal ECG.'
+    },
+    {
+      name:'나환자', sex:'F', age:64,
+      dx:'Degenerative spondylolisthesis, L4–5', opName:'L4–5 TLIF',
+      ul:'Type 2 DM (15 yrs, EC f/u), HTN\nCKD stage 3b (NE f/u, baseline Cr 1.4–1.6)\n- 최근 외래에서 K 상승 소견으로 재검함',
+      selfMed:'Insulin glargine 16 U hs\nLinagliptin 5 mg qd, Amlodipine 5 mg qd',
+      blood:{WBC:6.58, Hb:11.2, PLT:214, PT_INR:1.02, aPTT:32.4, Na:138, K:4.6, Cl:103, BUN:31.5, Cr:1.52, eGFR:38, Glucose:196, HbA1c:8.9, AST:21, ALT:20},
+      urine:{UA_protein:'1+', UA_glucose:'1+'}, flags:{Hb:'L', BUN:'H', Cr:'H', eGFR:'L', Glucose:'H', HbA1c:'H'},
+      priorK:5.5, cxr:'No active lung lesion.', ecg:'Normal sinus rhythm.'
+    },
+    {
+      name:'유환자', sex:'M', age:81,
+      dx:'Osteoporotic compression fracture, L1', opName:'L1 balloon kyphoplasty',
+      ul:"Parkinson's disease (NU f/u), 보행기 사용\nCAD, s/p PCI to LAD (DES, 3년 전)\n- CA f/u, aspirin 유지 중\nBPH on med",
+      selfMed:'Levodopa/Carbidopa 100/25 mg tid\nAspirin 100 mg qd, Atorvastatin 20 mg qd\nTamsulosin 0.4 mg qd',
+      blood:{WBC:7.14, Hb:13.5, PLT:187, PT_INR:1.03, aPTT:31.2, Na:137, K:4.5, Cl:101, BUN:18.8, Cr:1.07, eGFR:70, Glucose:97, HbA1c:5.6, AST:25, ALT:16},
+      cxr:'Mild cardiomegaly.', ecg:'Sinus rhythm with first degree AV block.'
+    }
+  ];
+  // 월말에도 다섯 건을 한 달력에서 볼 수 있게 같은 달의 평일에 배정한다.
+  const day = (d,n) => new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12);
+  const base = new Date(TODAY+'T12:00:00');
+  const dates = [];
+  const daysOff = new Set(['01-01','03-01','05-05','06-06','08-15','10-03','10-09','12-25']);
+  for(let d=day(base,1); dates.length<cases.length; d=day(d,1)) {
+    if (d.getDate()===1) dates.length=0;
+    if (d.getDay()!==0 && d.getDay()!==6 && !daysOff.has(ymd0(d).slice(5))) dates.push(d);
+  }
+  const tests = new Map(Preop.labdata.대응표.tests.map(t=>[t.id,t]));
+  return cases.map((c,i)=>{
+    const date=ymd0(day(base,-2-i));
+    const p=S.createPatient({
+      emr:'V-'+String(i+1).padStart(4,'0'), name:c.name, sex:c.sex, age:String(c.age),
+      op:ymd0(dates[i]), adm:ymd0(day(dates[i],-1)), opName:c.opName, dx:c.dx,
+      labDate:D.검사일글(date)
+    },CATALOG);
+    p.ul=c.ul;
+    p.selfMed=c.selfMed;
+    const lab=(id,value,when=date,flag=c.flags?.[id]||'')=>{
+      const t=tests.get(id);
+      return {test:id, originalName:t.names[0], text:String(value), value:typeof value==='number'?value:null,
+        unit:t.unit||'', flag, date:when, time:'09:30', slip:t.slip};
+    };
+    const urine={UA_glucose:'-',UA_protein:'-',UA_blood:'-',UA_ketone:'-',UA_nitrite:'-',UA_WBC:'-',...c.urine};
+    p.labValues=Object.entries({...c.blood,...urine}).map(([id,v])=>lab(id,v));
+    if(c.priorK) p.labValues.push(lab('K',c.priorK,ymd0(day(base,-5-i)),'H'));
+    for(const k of ['cxr','ecg']){
+      D.판독넣기(p,k,{본문:c[k],날:date});
+      D.판독날적기(p,k,date);
+      D.판독완료찍기(p,k,판정자료());
+    }
+    return p;
+  });
+}
+PATIENTS=virtualPatients();
+demoCount=PATIENTS.length;
+cursor=new Date(PATIENTS[0].op+'T12:00:00');
+selected=PATIENTS[0].op;
+규칙한바퀴();
 showCal();
 demoDepartment();
 
