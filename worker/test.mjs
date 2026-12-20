@@ -81,7 +81,10 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
     let calls=0;
     const mf=runtime(key,()=>{calls++;throw Error('unexpected')});
     try {
-      const res=await mf.dispatchFetch('https://demo.invalid/api/status');
+      const res=await mf.dispatchFetch('https://demo.invalid/api/status',{headers:{Origin:allowedOrigin}});
+      assert.equal(res.headers.get('Access-Control-Allow-Origin'),allowedOrigin);
+      const other=await mf.dispatchFetch('https://demo.invalid/api/status',{headers:{Origin:'https://unknown.invalid'}});
+      assert.equal(other.headers.get('Access-Control-Allow-Origin'),null);
       assert.equal(res.status,200);
       assert.deepEqual(await res.json(),{app:'preop-copilot',model:'qwen3.5-flash',configured:Boolean(key)});
       assert.equal(calls,0);

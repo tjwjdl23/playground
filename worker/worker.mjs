@@ -5,17 +5,17 @@ import { notes, terms } from './fixtures.mjs';
 export default {
   async fetch(request, env) {
     const url=new URL(request.url);
-    // Lets the owner verify installation without a model request or revealing the key.
-    if (request.method==='GET' && url.pathname==='/api/status' && !url.search) {
-      return Response.json({app:'preop-copilot', model:MODEL, configured:!!env.QWEN_API_KEY?.trim()},
-        {headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-    }
-    const status=await gate(request);
     const headers = {'Cache-Control':'no-store', 'Vary':'Origin','X-Content-Type-Options':'nosniff'};
     if (request.headers.get('Origin')===allowedOrigin) {
       headers['Access-Control-Allow-Origin']=allowedOrigin;
       headers['Access-Control-Allow-Methods']='POST, OPTIONS';
     }
+    // Lets the owner verify installation without a model request or revealing the key.
+    if (request.method==='GET' && url.pathname==='/api/status' && !url.search) {
+      return Response.json({app:'preop-copilot', model:MODEL, configured:!!env.QWEN_API_KEY?.trim()},
+        {headers});
+    }
+    const status=await gate(request);
     if (status!==200) return new Response(null,{status,headers});
     const code=url.pathname.slice(-1);
     if (!env.QWEN_API_KEY?.trim()) return Response.json({error:'disabled'},{status:503,headers});
