@@ -1388,67 +1388,50 @@ textarea.note { min-height: 34px; line-height: 1.55; resize: vertical; display: 
 #draftFoot.todo { color: var(--op); font-weight: 600; }
 </style>
 <style>#filebar, #screen-start, #btnXlsx {display:none!important}
-:root{--frame:5px solid #ffcd20;--guide-height:0px;scroll-padding-top:calc(var(--guide-height) + 10px);scroll-padding-bottom:12px}
-/* 실제 조작 영역의 테두리는 클릭을 가로채지 않고 팝업보다 아래에 놓인다. */
-body::after{content:"";position:fixed;inset:0;border:var(--frame);border-top:0;pointer-events:none;z-index:23}
-#contest{position:sticky;top:0;z-index:24;background:#fff;border-bottom:var(--frame);line-height:1.45;font-size:13px}
-#contest .bar{display:flex;align-items:center;gap:12px;background:#132c41;color:#fff;padding:8px 16px}
-#contest strong{font-size:17px;letter-spacing:-.4px;display:flex;gap:9px;align-items:center}
+:root{--bar-height:0px;scroll-padding-top:calc(var(--bar-height) + 10px);scroll-padding-bottom:12px}
+#contest{position:sticky;top:0;z-index:24;line-height:1.45;font-size:13px;background:#132c41;color:white}
+#contest .bar{display:flex;align-items:center;gap:12px;padding:8px 16px}
+#contest strong{font-size:17px;letter-spacing:-.4px;display:flex;gap:9px;align-items:center;white-space:nowrap}
 #contest svg{width:29px;height:25px;color:#73ead3}
-#contest .warning{font-size:12px;color:#c8d8e6}
-#contest .demoLabel{font-weight:700;color:#9af4db;background:#234a55;padding:3px 8px;border-radius:4px;white-space:nowrap}
-#contest button,.demoResult button{font:inherit;font-weight:600;border:1px solid transparent;cursor:pointer;border-radius:5px;padding:6px 11px;color:inherit;background:transparent}
-#contest nav{display:flex;gap:4px;margin-left:auto}
-#contest nav button{color:#c9dae9}
-#contest nav button.active{color:#132c41;background:#a4efdc}
+#contest .warning{font-size:12px;color:#d2e5ef;flex:1;word-break:keep-all}
+#contest button{font:inherit;font-weight:600;border:1px solid #647d90;white-space:nowrap;cursor:pointer;border-radius:5px;padding:5px 10px;color:inherit;background:transparent}
 #contest button:hover,#contest button:focus-visible{border-color:#7edcca}
-#contest #reset-demo{border-color:#647d90;white-space:nowrap}
-#contest .guide{padding:7px 16px;display:flex;align-items:center;gap:13px;min-height:39px;color:#274056;flex-wrap:wrap}
-#contest #next-demo,.demoResult button{background:#006957;color:white}
-#contest #next-demo{margin-left:auto;white-space:nowrap}
-#contest .step{font-size:11px;letter-spacing:.6px;color:#006658;font-weight:750}
-#contest .demoNote{display:flex;align-items:center;gap:8px;background:#fff7d8;border-top:1px solid #f2e3a6;color:#4b390e;padding:4px 16px;word-break:keep-all}
-#contest .demoNote svg{width:20px;height:20px;flex:none;color:#795100}
-#contest #toggleGuide{display:flex;align-items:center;gap:8px;white-space:nowrap;margin-left:auto;padding:4px 8px;font-size:12px}
-#toggleGuide::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
-#toggleGuide[aria-expanded="false"]::after{transform:translateY(-2px) rotate(135deg)}
-#contest #toggleGuide:is(:hover,:focus-visible){background:#ffec9d;border-color:#ba8a07}
-#contest.guide-off :is(#demoSteps,#demoGuide){display:none}
-#contest.guide-off #demoDept[hidden]~#reset-demo{margin-left:auto}
-@media(max-width:840px){
- #contest .demoNote{padding:5px 9px;gap:5px;font-size:12px}
+#contest #demoDept{border-color:#6c8b98;color:#abf9e6}
+#contest #demoDept[hidden]{display:none}
+#screen-cal .cal-head .addbtn,#modalBack #fSave{color:#fff;background:#006958;border-color:#006958}
+#screen-cal .cal-head .addbtn{padding:7px 12px}
+#screen-cal .cal-head .addbtn:hover,#modalBack #fSave:hover{background:#005344}
+#screen-cal .month-list .empty{padding:22px 12px;text-align:center}
+#screen-cal .cell .nm,#screen-cal .prow .nm{overflow-wrap:anywhere}
+#screen-cal .prow .nm{min-width:0}
+@media(max-width:760px){
+ #contest .bar{flex-wrap:wrap;gap:5px 8px;padding:7px 10px}
+ #contest strong{font-size:15px;margin-right:auto}
+ #contest strong svg{height:20px;width:23px}
+ #contest .warning{order:4;flex-basis:100%;font-size:11px}
+ #contest button{font-size:12px;padding:4px 8px}
 }
-@media(max-width:540px){
- :root{--frame:4px solid #ffcd20}
- #contest .demoNote svg{display:none}
- #contest #toggleGuide{padding:6px 3px;gap:5px;font-size:11px}
+@media(max-width:520px){
+ #screen-cal .cal-head{display:grid;grid-template-columns:30px 1fr 1fr 30px;gap:7px}
+ #screen-cal .cal-head .cal-title{grid-column:2/4;text-align:center}
+ #screen-cal .cal-head :is(.legend,.spacer){display:none}
+ #screen-cal .cal-head .findbtn{grid-column:1/3}
+ #screen-cal .cal-head .addbtn{grid-column:3/5}
 }
-.demoResult{padding:12px 14px;border-left:4px solid #08745e;background:#edfaf6;color:#153844;line-height:1.6;margin:5px 0 10px;font-size:13px}
-.demoResult[data-status="금기"]{border-color:#a33145;background:#fff1f2;color:#782636}
-.demoResult[data-status="부족"]{border-color:#c38020;background:#fffaed;color:#784900}
-.demoResult strong{display:block;font-size:16px;margin-bottom:6px}
-.demoResult summary{cursor:pointer;font-size:12px;margin:9px 0 0}
-.demoResult button{margin-top:10px}
-#vfBody button[data-term="cerebral-aneurysm"][data-ans=yes]{background:#006957;color:white;outline:2px solid #9ce4d4;border-color:#006957}
 @media(min-width:1001px){
- .eval-right{top:calc(var(--guide-height) + 10px);max-height:calc(100dvh - var(--guide-height) - 24px)}
+ .eval-right{top:calc(var(--bar-height) + 10px);max-height:calc(100dvh - var(--bar-height) - 24px)}
 }
 @media(min-width:1180px) and (max-width:1400px){.draft-body{grid-template-columns:minmax(186px,.72fr) minmax(248px,.95fr) minmax(312px,1.25fr) minmax(336px,1.16fr)}.draft-body>.chat-block{grid-column:auto}}
-@media(max-width:1140px){#contest .bar{gap:7px}#contest nav button{padding:6px 7px}#contest .warning{font-size:11px}#contest strong{font-size:15px}}
-@media(max-width:950px){#contest .bar{flex-wrap:wrap;padding:6px 9px}#contest nav{order:5;width:100%;justify-content:center}#contest #reset-demo{margin-left:auto}#contest .guide{padding:6px 9px;gap:6px;font-size:12px}#contest .step{display:none}#demoPrompt{flex:1}#contest .warning{display:none}}
-@media(max-width:760px){#contest{width:100vw;font-size:12px;left:0}#contest strong svg{display:none}#contest .bar{gap:4px}#contest .demoLabel{font-size:10px;padding:3px 4px}#contest #reset-demo{padding:5px}#contest #next-demo{padding:5px 7px}.draft-hl-wrap,.draft-main,.draft-body,.eval-body,.ehead,.draft-edit{min-width:0}.draft-body{grid-template-columns:minmax(0,1fr)}.draft-body>.chat-block{grid-column:1}}
 body{height:auto;min-height:100%}
 .draft-edit>h3{flex-wrap:wrap;gap:5px}
 #draftEditTitle{white-space:nowrap}
 .draft-edit .draft-actions{flex-wrap:wrap;min-width:0;max-width:100%}
-#contest nav button:focus-visible{outline:2px solid white}
 @media(max-width:760px){
+ .draft-hl-wrap,.draft-main,.draft-body,.eval-body,.ehead,.draft-edit{min-width:0}
+ .draft-body{grid-template-columns:minmax(0,1fr)}
+ .draft-body>.chat-block{grid-column:1}
  .page-desc{display:none}
  .page-intro .page-name{font-size:18px}
- #contest .demoLabel{font-size:0}
- #contest .demoLabel::before{content:"가상 전용 · 실환자 입력 금지";font-size:10px}
- #contest .bar strong{font-size:14px}
- #contest nav button{padding:4px 6px}
  .pt-head .ehead-ul .memo-wide,.pt-head .ehead-med .memo-wide{min-height:43px}
  .draft-edit h3 .draft-actions{display:flex;flex-wrap:wrap}
  .draft-dept-list{display:grid;grid-template-columns:repeat(3,1fr)}
@@ -1456,21 +1439,17 @@ body{height:auto;min-height:100%}
  .eval-body>.eval-vf{order:-2}
  .pt-select{max-width:100%}
 }
-@media(max-width:380px){#contest .demoLabel::before{content:"가상 전용"}}
-#contest nav[hidden],#contest #demoDept[hidden]{display:none}
-#contest #demoDept{border-color:#6c8b98;margin-left:auto;color:#abf9e6;white-space:nowrap}
 #deptBack{outline:none;overflow:auto}
 #deptBack .dept-modal{max-height:100%;overflow:auto}
 body:has(#deptBack.on){overflow:hidden}
-#dayPanel{top:calc(var(--guide-height) + 10px)}
-.month-list{max-height:calc(100dvh - var(--guide-height) - 85px)}
+#dayPanel{top:calc(var(--bar-height) + 10px)}
+.month-list{max-height:calc(100dvh - var(--bar-height) - 85px)}
 #screen-cal .cal-wrap{grid-template-columns:minmax(0,1fr) minmax(322px,30%)}
 #screen-cal .grid,#screen-cal .dow{grid-template-columns:repeat(7,minmax(0,1fr))}
-#screen-cal .cell{min-height:clamp(70px,calc((100vh - var(--guide-height) - 138px)/6),106px);min-width:0}
+#screen-cal .cell{min-height:clamp(70px,calc((100vh - var(--bar-height) - 138px)/6),106px);min-width:0}
 #screen-cal .cell.sel{outline-color:#007562;background:#e5f7f2}
 #screen-cal .day-group.sel .prow{background:#e9f8f2;border-radius:5px}
 #screen-cal .day-group.sel .prow:hover{background:var(--hl-click)}
-@media(max-width:1150px){#screen-cal .cal-desc{display:none}}
 @media(max-width:900px){
  #screen-cal .cal-wrap{grid-template-columns:minmax(0,1fr);padding:8px;gap:9px}
  #screen-cal .cell{min-height:clamp(48px,7vh,70px);padding:3px}
@@ -1481,8 +1460,6 @@ body:has(#deptBack.on){overflow:hidden}
 }
 @media(max-width:760px){
  #contest #demoDept{font-size:11px;padding:4px 6px}
- #contest:has(#demoDept:not([hidden])) .demoLabel::before{content:'가상 전용'}
- #contest:has(#demoDept:not([hidden])) #reset-demo{margin-left:3px}
  #screen-cal .cell .cnts{display:none}
  #screen-cal .cell .nline{font-size:0;padding:2px}
  #screen-cal .cell .nline .nm{font-size:10px;white-space:normal;display:block;overflow-wrap:anywhere}
@@ -1498,7 +1475,6 @@ body:has(#deptBack.on){overflow:hidden}
  #screen-cal .cal-head{justify-content:space-between}
  #screen-cal .cell .nline .nm{font-size:0}
  #screen-cal .cell .nline .nm::after{content:'수술';font-size:10px}
- #contest:has(#demoDept:not([hidden])) .demoLabel{padding:1px 3px}
  #deptBack .mfoot{justify-content:center}
 }
 /* 공개 시연의 작은 화면에서도 붙여넣기, 미리보기, 반영을 한 창에서 사용한다. */
@@ -1531,24 +1507,25 @@ body:has(#onePasteBack.on){overflow:hidden}
 .draft-src .draft-line.pick .nt{min-width:0}
 .draft-src .draft-line.pick input{accent-color:#006957}
 @media(min-width:1001px){
- .draft-body>.draft-src{display:flex;flex-direction:column;align-self:start;max-height:clamp(430px,calc(100dvh - var(--guide-height) - 120px),900px)}
+ .draft-body>.draft-src{display:flex;flex-direction:column;align-self:start;max-height:clamp(430px,calc(100dvh - var(--bar-height) - 120px),900px)}
  .draft-src>.src-h,.draft-src>.src-tip{flex:none}
  .draft-src .draft-src-body{min-height:0;overflow-y:auto}
+}
+#modalBack .dmy{flex-wrap:wrap}
+#modalBack .dmy input{flex-shrink:0;padding-inline:4px}
+#modalBack .dmy-note{margin-left:0;line-height:1.5}
+@media(max-width:520px){
+ #modalBack .dmy-note{flex-basis:100%}
+ #modalBack .mrow{grid-template-columns:64px minmax(0,1fr);gap:6px}
+ #modalBack .virtualNote{word-break:keep-all}
 }
 </style></head>
 <body><header id="contest">
 <div class="bar">
 <strong><svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linejoin="round" aria-hidden="true"><path d="M0 13h7l3-6 4 13 4-18 4 11h4"/><circle cx="28" cy="13" r="2.4"/></svg>Preop Copilot</strong>
-<span class="demoLabel">공모전 시연 · 가상 환자</span><span class="warning">실제 환자 입력 금지 · 저장 안 됨</span>
+<span class="warning">가상 환자 전용 · 실제 환자 정보 입력 금지</span>
 <button id="demoDept" type="button" aria-haspopup="dialog" hidden>수술과 선택</button>
-<nav id="demoSteps" aria-label="시연 단계"><button id="demo1">1　병력 확인</button><button id="demo2">2　PFT 판단</button><button id="demo3">3　협진 초안</button></nav>
-<button id="reset-demo" title="입력한 내용을 모두 지우고 가상 사례를 다시 엽니다">↻ 처음부터</button>
-</div>
-<div id="demoGuide" class="guide"><span class="step" id="demoStep"></span><div id="demoPrompt" role="status"></div><button id="next-demo" aria-describedby="demoNotice"></button></div>
-<div class="demoNote">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 9 12 5-5 2-2 5zM6 2l1 3m-5 1 3 1m5-2 2-2M5 10l-2 2"/></svg>
-  <div id="demoNotice"><span>노란 테두리 안에서 직접 입력하고 결과를 확인해 보세요.</span></div>
-  <button id="toggleGuide" type="button" aria-controls="demoSteps demoGuide" aria-expanded="true">가이드 접기</button>
+<button id="reset-demo" title="이 탭에 입력한 가상 환자와 일정을 모두 비웁니다">초기화</button>
 </div>
 </header>
 
@@ -1604,7 +1581,6 @@ body:has(#onePasteBack.on){overflow:hidden}
         <button class="navbtn" id="prev">‹</button>
         <div class="cal-title" id="calTitle"></div>
         <button class="navbtn" id="next">›</button>
-        <div class="cal-desc">날짜를 고른 뒤 전체 일정에서 환자를 선택하면 <b>데이터 입력</b>이 열립니다.</div>
         <div class="spacer"></div>
         <div class="legend">
           <span><i style="background:var(--op)"></i>수술</span>
@@ -1634,7 +1610,7 @@ body:has(#onePasteBack.on){overflow:hidden}
     <div class="find-head">
       <button class="navbtn" onclick="showCal()" style="width:auto;padding:0 12px">‹ 달력</button>
       <input class="find-in" id="findIn" type="search"
-             placeholder="이름 · 등록번호 · 수술명 · 메모 · 검사 내용 — 아무거나 (예: abnormal, 재검, eGFR)">
+             placeholder="가상 별칭 · 가상 번호 · 수술명 · 검사 내용">
       <span class="find-count" id="findCount"></span>
       <button class="findbtn" id="btnXlsx" disabled title="지금 보이는 환자들을 엑셀 파일로 내려받습니다">표로 내보내기</button>
     </div>
@@ -1683,7 +1659,7 @@ body:has(#onePasteBack.on){overflow:hidden}
         </select>
         <button class="paste-btn one-btn" id="btnOnePaste" title="검사 결과 · 판독문을 한꺼번에 붙여넣으면 LABS · CXR · ECG · 영상검사로 나눠 넣습니다">한 번에 붙여넣기</button>
         <button class="addbtn" id="btnDraft" title="협진 · W/U 화면 — 과마다 협진 초안을 쓰고, 할 일 · 챗봇을 봅니다">협진 · W/U →</button>
-        <button class="addbtn slim" onclick="openPatientForm(null)" title="새 환자 추가">＋ 환자</button>
+        <button class="addbtn slim" onclick="openPatientForm(null)" title="가상 환자 추가">＋ 가상 환자 추가</button>
       </div>
       <!-- 날짜 · 진단명 · 수술명 · MEMO · UL · 자가약은 화면 코드(renderHead)가 그린다 -->
       <div id="eheadGrid"></div>
@@ -1870,10 +1846,10 @@ body:has(#onePasteBack.on){overflow:hidden}
 <!-- ══════════ 환자 추가 / 수정 ══════════ -->
 <div class="modal-back" id="modalBack">
   <div class="modal">
-    <h2 id="modalTitle">가상 환자 추가</h2><div class="virtualNote">가상 자료만 사용하세요. 이름과 등록번호는 자동 지정되며 새로고침하면 초기화됩니다.</div>
+    <h2 id="modalTitle">가상 환자 추가</h2><div class="virtualNote">가상의 별칭과 정보만 입력하세요. 새로고침하면 입력한 내용이 삭제됩니다.</div>
     <div class="mform">
-      <div class="mrow"><span>등록번호</span><input id="f_emr" inputmode="numeric" placeholder="등록번호 입력"></div>
-      <div class="mrow"><span>이름</span><input id="f_name" placeholder="이름 입력"></div>
+      <div class="mrow"><span>가상 번호</span><input id="f_emr" aria-label="가상 번호" readonly></div>
+      <div class="mrow"><span>가상 별칭</span><input id="f_name" aria-label="가상 별칭" autocomplete="off" maxlength="24" placeholder="가상 별칭 입력"></div>
       <div class="mrow"><span>성별 · 나이</span>
         <div style="display:flex;gap:8px;align-items:center">
           <div class="sexpick">
@@ -1970,7 +1946,7 @@ body:has(#onePasteBack.on){overflow:hidden}
       <div class="hello-wave" aria-hidden="true">👋</div>
       <div class="hello-hi">어서 오세요!</div>
       <div class="hello-who" id="helloWho">누구세요?</div>
-      <p class="dept-sub" id="helloSub">수술과를 선택하면 해당 과의 기준으로 가상 환자를 검토합니다.</p>
+      <p class="dept-sub" id="helloSub">수술과를 선택한 뒤 달력에서 가상 환자를 추가하세요.</p>
     </div>
     <div class="mform">
       <div class="dept-pick" id="deptPick"></div>
@@ -8629,7 +8605,7 @@ const C = Preop.chat;
 let PATIENTS = [];
 
 /** 오늘. 달력의 파란 테두리와 D-n 계산의 기준 */
-const TODAY = '2026-12-17';
+const TODAY = ymd0(new Date());
 function ymd0(d) {
   const p = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
@@ -8691,6 +8667,7 @@ function renderCal() {
       + (d.getMonth() !== m ? ' other' : '')
       + (k === TODAY ? ' today' : '')
       + (k === selected ? ' sel' : '');
+    cell.dataset.date = k; cell.setAttribute("aria-label", k);
     cell.onclick = () => { selected = k; renderCal(); renderMonth(); scrollToSel(); };
 
     /* 날짜칸에는 **수술 환자만 이름을 적는다.**
@@ -8713,7 +8690,7 @@ function renderCal() {
        환자 줄을 읽기 전에 먼저 보여야 한다 (「수술 안 잡는 날」 같은 것) */
     if (메모(k)) html += `<div class="memoline" title="${esc(메모(k))}">${esc(메모(k))}</div>`;
     html += shown.map(p =>
-      `<div class="nline op ${p.important ? 'important' : ''}">${p.emr} <span class="nm">${p.name}</span>${mark(p)}</div>`
+      `<div class="nline op ${p.important ? 'important' : ''}">${esc(p.emr)} <span class="nm">${esc(p.name)}</span>${mark(p)}</div>`
     ).join('');
     if (rest > 0) html += `<div class="more">+${rest}</div>`;
     if (adms.length) html += `<div class="admline">입원 ${adms.length}명</div>`;
@@ -8742,9 +8719,9 @@ function renderMonth() {
 
   const row = p => `
     <button class="prow ${p.important ? 'important' : ''}" onclick="openEval('${p.id}')">
-      <span class="emr">${p.emr}</span>
-      <span class="nm">${p.name}</span>
-      <span class="sa">${p.sex}/${p.age}</span>
+      <span class="emr">${esc(p.emr)}</span>
+      <span class="nm">${esc(p.name)}</span>
+      <span class="sa">${p.sex}/${esc(p.age)}</span>
       ${mark(p)}
       <span class="op-name">${esc(p.opName)}</span>
     </button>`;
@@ -8784,6 +8761,8 @@ function renderMonth() {
   /* 메모 적는 자리 — **고른 날짜를 따라다닌다.**
      날짜 그룹 안에 두면 일정이 없는 날에는 적을 곳이 없다. 「수술 안 잡는 날」이
      바로 그런 날이라, 정작 제일 적고 싶은 날에 못 적게 된다 */
+  const 미정=PATIENTS.filter(p=>!p.op && !p.adm && D.살아있나(p));
+  if (미정.length) groups+='<div class="day-group"><div class="sect-head">수술일 미정</div><ul class="plist">'+미정.map(row).join('')+'</ul></div>';
   const 고른날 = new Date(selected + 'T00:00:00');
   document.getElementById('dayPanel').innerHTML = `
     <div class="month-head">
@@ -8802,7 +8781,9 @@ function renderMonth() {
       ${groups || '<div class="empty">아직 일정이 없습니다.</div>'}
     </div>`;
 
-  document.getElementById('btnToday').onclick = () => 목록을(TODAY, true);
+  document.getElementById('btnToday').onclick = () => {
+    selected=TODAY; cursor=new Date(TODAY+'T00:00:00'); renderCal(); renderMonth(); 목록을(TODAY,true);
+  };
   document.getElementById('memoDay').onclick  = () => 목록을(selected, true);
 
   /* 치는 동안은 달력만 고치고 목록은 안 건드린다 — 다시 그리면 글자를 치다 만다 */
@@ -8845,7 +8826,7 @@ function 목록을(날짜, 부드럽게) {
 /* 선택한 날짜 그룹으로 — 달력에서 날짜를 눌렀을 때 */
 function scrollToSel() {
   목록을(selected, true);
-  if (innerWidth<=900) document.getElementById('dayPanel').scrollIntoView({block:'start'});
+  if (innerWidth<=900 && document.querySelector('.day-group.sel .prow')) document.getElementById('dayPanel').scrollIntoView({block:'start'});
 }
 
 /* ══════════════════════════════════════════
@@ -9821,7 +9802,7 @@ document.getElementById('eheadGrid').addEventListener('input', e => {
       }
     }
     D.낱말로채우기(p, 판정자료());
-    demoSync();if(!과따라가기())renderDepts();
+    if(!과따라가기())renderDepts();
     if(document.getElementById('screen-draft').classList.contains('on'))renderDraft();
   } // op·adm 은 날짜칸이 따로 맡는다
   고침();                                 // 협진 화면 머리에서 고쳐도 켜진다 — 화면 전체 리스너는 체크리스트에만 있다
@@ -9882,29 +9863,23 @@ function openPatientForm(id) {
   editingId = id;
   const p = id ? 찾기(id) : null;
 
-  $f('modalTitle').textContent = p ? '환자 정보 수정' : '새 환자';
-  $f('f_emr').value    = p ? p.emr    : '';
-  $f('f_name').value   = p ? p.name   : '';
+  $f('modalTitle').textContent = p ? '가상 환자 수정' : '가상 환자 추가';
+  const n=demoCount+1;
+  $f('f_emr').value = p ? p.emr : 'V-'+String(n).padStart(4,'0');
+  $f('fSave').textContent = p ? '수정 적용' : '가상 환자 추가';
+  $f('f_name').value = p ? p.name : '가상환자 '+n;
   $f('f_age').value    = p ? p.age    : '';
-  날짜넣기('f_op',  p ? p.op  : '');
+  날짜넣기('f_op', p ? p.op : selected);
   날짜넣기('f_adm', p ? p.adm : '');
   $f('f_opName').value = p ? p.opName : '';
   $f('f_dx').value     = p ? p.dx     : '';
   setSex(p ? p.sex : 'M');
 
   document.querySelectorAll('.dmy').forEach(b => b.classList.remove('bad'));
-  $f('fDelete').style.display = p && p.id !== demoId ? '' : 'none';
-  $f('modalTitle').textContent = p ? '가상 환자 수정' : '가상 환자 추가';
-  if (!p) {
-    const n = ++demoCount;
-    $f('f_name').value = n<=26 ? '가상환자 '+String.fromCharCode(64+n) : '가상환자 '+n;
-    $f('f_emr').value = 'V-'+String(100+n).padStart(4,'0');
-  }
-  $f('f_name').readOnly = $f('f_emr').readOnly = true;
-  $f('fSave').textContent = p ? '수정 적용' : '가상 환자 추가';
+  $f('fDelete').style.display = p ? '' : 'none';
   $f('mErr').classList.remove('on');
   $f('modalBack').classList.add('on');
-  $f('f_emr').focus();
+  $f('f_name').focus(); $f('f_name').select();
 }
 
 function setSex(v) {
@@ -10040,7 +10015,7 @@ function savePatient() {
      잊어버리기 쉬워서, 도구가 안 받아주면 도구 밖에 기억하게 된다 (schema 층 참고) */
   const 문제 = [
     !emr && '등록번호',
-    !name && '이름',
+    !name && '가상 별칭',
     !수술.온전한가 && '수술일이 올바르지 않습니다',
     !입원.온전한가 && '입원일이 올바르지 않습니다',
   ].filter(Boolean);
@@ -10063,6 +10038,8 @@ function savePatient() {
     dx: $f('f_dx').value.trim(),
   };
 
+  const day=값.op || 값.adm;
+  if (day) { selected=day; cursor=new Date(day+'T00:00:00'); }
   if (editingId) {
     const p = 찾기(editingId);
     Object.assign(p, 값);
@@ -10078,7 +10055,7 @@ function savePatient() {
        평가화면이 그려지지 않는다 — 실제로 그 사고가 있었다 */
     const p = S.createPatient(값, CATALOG);
     규칙알리기(D.나이로채우기(p, 판정자료()));
-    PATIENTS.push(p);
+    PATIENTS.push(p); demoCount++;
     closeForm();
     openEval(p.id);          /* 새로 만들면 바로 그 환자 평가화면으로 */
   }
@@ -10106,7 +10083,7 @@ function deletePatient() {
 
   if (curPt === p.id) {
     if (PATIENTS.length) openEval(PATIENTS[0].id);
-    else showCal();
+    else { curPt=null; showCal(); }
   }
   renderCal(); renderMonth();
 }
@@ -11010,7 +10987,7 @@ function 초안색칠() {
   const ta = document.getElementById('draftText');
   const 층 = document.getElementById('draftHl');
   const text = ta.value;
-  const 채움 = (p && draftDept) ? (demoFillDraft(p, draftDept) ?? D.양식채우기(draftDept, D.협진재료(p, draftDept, undefined, 판정자료()), TODAY, 양식들)) : null;
+  const 채움 = (p && draftDept) ? D.양식채우기(draftDept, D.협진재료(p, draftDept, undefined, 판정자료()), TODAY, 양식들) : null;
   const 고를보기 = 채움 ? 채움.고를보기 : [];
   const 자리 = D.표시자리(text, 채움 ? 채움.채운값 : [], 고를보기);
   let html = '', 앞 = 0;
@@ -11063,12 +11040,12 @@ document.getElementById('draftText').addEventListener('scroll', e => {
 document.getElementById('btnDraftForm').addEventListener('click', () => {
   const p = 현재(); if (!p || !draftDept) return;
   /* 자료(labdata)를 주어야 NE 양식이 규칙에 걸린 전해질을 안다 (EMR ▲▼ 만으로는 이름을 대지 않는다) */
-  const 채움 = (demoFillDraft(p, draftDept) ?? D.양식채우기(draftDept, D.협진재료(p, draftDept, undefined, 판정자료()), TODAY, 양식들));
+  const 채움 = D.양식채우기(draftDept, D.협진재료(p, draftDept, undefined, 판정자료()), TODAY, 양식들);
   if (!채움) return;
   const ta = document.getElementById('draftText');
   /* 써 둔 글을 말없이 덮지 않는다 */
   if (ta.value.trim() && !confirm(`지금 쓴 ${draftDept} 초안을 양식으로 바꿀까요?\n지금 글은 사라집니다.`)) return;
-  ta.value = 채움.글; if (draftDept==='PU')demoStage=3;
+  ta.value = 채움.글;
   초안담기(ta.value);
   ta.focus();
   ta.setSelectionRange(0, 0);
@@ -11884,14 +11861,13 @@ function 챗한턴(t, i) {
     .filter(Boolean).join(' · ');
   /* 판단 흐름 — 프로그램이 정한 판단을 답 위에 (2026-12-17 PA — 판단은 프로그램, 설명은 AI) */
   const 흐름 = 판목록(찾은.흐름);
-  const pftCard = curPt===demoId && 흐름.length===1 && 흐름[0].id==='pft' && t.답===찾은.대신답;
   const 흐름칸 = 흐름.length ? `<div class="ca-flow"><div class="ca-fh">판단 흐름 <small>프로그램이 정한 것 — 아래 답은 이걸 설명해요</small></div>${
     흐름.map(r => `<div class="ca-fl"><b>${esc(흐름짧게(r.이름))}</b><span class="ca-st s-${esc(r.상태)}">${esc(r.상태말)}</span>${
       판글(r.조치) ? `<span class="ca-do">${esc(r.조치)}</span>` : ''}</div>`).join('')}</div>` : '';
   return `<div class="cq">${esc(t.질문)}</div>
     <div class="ca">
       ${흐름칸}
-      ${pftCard ? demoAnswer(흐름[0]) : `<p class="ca-text${t.답 ? '' : ' wait'}">${챗답글(t.답 || t.중)}</p>`}
+      <p class="ca-text${t.답 ? '' : ' wait'}">${챗답글(t.답 || t.중)}</p>
       ${t.알림 ? `<div class="ca-note">${esc(t.알림)}</div>` : ''}
       ${줄들.length ? `<details class="ca-src" data-turn="${i}"${t.원문열림 ? ' open' : ''}><summary>${머리}</summary>${줄들.join('')}</details>` : ''}
       ${챗검사줄(t.검사)}
@@ -12040,7 +12016,7 @@ async function 챗묻기(질문) {
   const q = 챗글(질문 ?? 입력.value);
   if (!q || 챗끊개) return;
   if (질문 === undefined) 입력.value = '';
-  챗환자 = curPt;demoStage=2;
+  챗환자 = curPt;
   const 앞대화 = 챗대화.slice();
   const 찾은 = C.찾기(q, 판정자료(), { 환자: 현재(), 가릴사람: PATIENTS, 앞: 앞대화[앞대화.length - 1]?.찾은?.읽은 });
   const t = { 질문: q, 찾은, 답: '', 모델답: false, 알림: '', 검사: null, 중: '' };
@@ -12216,7 +12192,6 @@ function 낱말답하기(id, 답, 덧) {
   const p = curPt && 현재();
   if (!p) return;
   D.낱말답(p, id, 답, 판정자료(), 덧);
-  demoSync(); renderDepts();
   const 칸바뀜 = D.낱말로채우기(p, 판정자료()).length;
   if (!과따라가기() && 칸바뀜) renderDepts();
   고침();
@@ -12226,7 +12201,8 @@ function 낱말답하기(id, 답, 덧) {
 챗모델표시();
 
 function goMonth(delta) {
-  cursor.setMonth(cursor.getMonth() + delta);
+  cursor = new Date(cursor.getFullYear(),cursor.getMonth()+delta,1);
+  selected = ymd(cursor);
   renderCal();
   renderMonth();
   /* 목록도 그 달로 따라간다 — 안 따라가면 좌우 두 짝이 서로 다른 때를 보게 된다 */
@@ -12455,13 +12431,8 @@ window.addEventListener('beforeunload', e => {
 /* ═══════════════════════════════════════════════
    시작
    ═══════════════════════════════════════════════ */
-let demoStage=1, demoCount=1;
+let demoCount=0;
 const demoEl=id=>document.getElementById(id);
-const demoFlow=()=>D.판단(현재(),판정자료()).find(f=>f.id==='pft');
-function demoHeading(f) {
-  return f.상태==='금기'?'PFT 금기 → '+f.조치.replace('PU consult','PU 협진 필요')
-    :f.상태==='부족'?'PFT 시행 전 확인 필요':f.상태==='필요'?'PFT 시행 대상':f.상태말;
-}
 // 환자 자료가 바뀐 뒤에는 마지막 규칙 답변도 동일한 판단 흐름으로 갱신한다.
 function demoRefreshAnswers(p){
   const t=챗대화.at(-1);
@@ -12471,38 +12442,6 @@ function demoRefreshAnswers(p){
   t.찾은=next;
   t.답=next.대신답;
   챗그리기();
-}
-function demoAnswer(f) {
-  const why=f.길.filter(x=>x.단계==='금기').map(x=>x.말).join(' · ');
-  const cause=f.길.filter(x=>x.단계==='대상').map(x=>x.말).join(' · ');
-  let info=f.조치;
-  if(f.상태==='금기') info=why+' 관련 금기가 확인되어 폐기능검사를 시행하지 않습니다. '+(f.조치==='PU consult'?'호흡기내과에 협진을 의뢰합니다.':f.조치);
-  if(f.상태==='필요') info=cause+' 기준에 해당합니다. '+f.조치;
-  if(f.상태==='부족' && why) info='원문에서 찾은 병력이 환자 본인의 병력인지 확인해 주세요. '+f.조치;
-  const toDraft=f.상태==='금기' && f.조치==='PU consult';
-  const button=toDraft?'PU 초안 보기':'데이터 입력에서 확인';
-  return '<div class="demoResult" data-status="'+esc(f.상태)+'"><strong>'+esc(demoHeading(f))+'</strong>'+esc(info)+
-    '<details><summary>판단 근거 보기</summary>'+f.길.map(x=>'<div>'+esc(x.단계)+' · '+esc(x.말)+(x.출처?'<br><small>'+esc(x.출처)+'</small>':'')+'</div>').join('')+'</details>'+
-    '<button onclick="demoGo('+(toDraft?3:1)+')">'+button+'</button></div>';
-}
-function demoFillDraft(p,code){
-  if(p.id!==demoId || code!=='PU')return null;
-  const data=판정자료();
-  const f=D.판단(p,data).find(r=>r.id==='pft');
-  if(f?.상태!=='금기')return null;
-  const ingredients=D.협진재료(p,code,undefined,data);
-  const form=D.양식글(D.양식고르기(code,양식들));
-  const why=f.길.filter(x=>x.단계==='금기').map(x=>x.말).join(', ');
-  const notice=why+' 관련 PFT 금기. '+f.조치+' 요청드립니다.';
-  form.본문=form.본문.replaceAll('{PFT}',notice);
-  const filled=D.양식채우기(code,ingredients,TODAY,{...양식들,PU:form});
-  if(filled?.글.includes(notice))filled.채운값.push(notice);
-  return filled;
-}
-function demoSync(){
-  const p=현재();if(!p||p.id!==demoId)return;
-  const x=demoFlow(), item=p.depts.find(d=>d.code==='PU')?.items.find(t=>t.label==='PFT 금기');
-  if(item&&(item.state==null||item.auto)){item.state=x.상태==='금기'?'yes':null;item.auto=item.state==='yes';}
 }
 function demoDepartment(){
   const bg=[demoEl('contest'),demoEl('screen-cal'),demoEl('screen-find')];
@@ -12515,90 +12454,20 @@ function demoDepartment(){
   demoEl('deptBack').focus({preventScroll:true});
 }
 function demoUpdate(){
-  const schedule=demoEl('screen-cal').classList.contains('on')||demoEl('screen-find').classList.contains('on');
-  const other=!schedule && curPt!==demoId;
-  demoEl('contest').querySelector('nav').hidden=schedule || other;
-  demoEl('demoDept').hidden=!schedule;
-  if(schedule){
-    demoEl('demoDept').textContent=(수술과?수술과말(수술과):'수술과 선택')+' ▾';
-    demoEl('demoStep').textContent='수술 일정';
-    const p=PATIENTS.find(x=>x.id===demoId),day=p.op?p.op.slice(5).split('-').map(Number):null;
-    demoEl('demoPrompt').textContent=(day?day[0]+'월 '+day[1]+'일 수술 예정인 ':'')+p.name+'를 선택해 수술 전 평가를 시작하세요.';
-    demoEl('next-demo').textContent='가상 환자 열기';
-    demoEl('next-demo').onclick=()=>{openEval(p.id);demoUpdate();};
-    return;
-  }
-  if(!curPt||!현재())return;
-  if (other) {
-    demoEl('demoStep').textContent='가상 환자';
-    demoEl('demoPrompt').textContent='자유롭게 입력해 보세요. 가이드로 돌아가려면 가상환자 A를 여세요.';
-    demoEl('next-demo').textContent='가상환자 A 열기';
-    demoEl('next-demo').onclick=()=>openEval(demoId);
-    return;
-  }
-  const f=demoFlow(),draft=demoEl('screen-draft').classList.contains('on');
-  const step=!draft?1:demoStage===3&&draftDept==='PU'&&현재().drafts?.PU?3:2;
-  const isCandidate=Boolean(document.querySelector('#vfBody [data-term="cerebral-aneurysm"][data-ans=yes]'));
-  const isPU=f.상태==='금기'&&f.조치==='PU consult';
-  const hasReason=현재().drafts?.PU?.includes('관련 PFT 금기');
-  const guide=
-    step===1&&isCandidate?['기록에서 뇌동맥류를 찾았습니다. 본인 병력이 맞으면 [추가]를 눌러 보세요.','본인 병력 추가',0]:
-    step===1?[demoHeading(f)+'   ·   협진 화면에서 이 환자에게 적용된 근거를 확인하세요.','PFT 필요?',2]:
-    step===3?[isPU&&hasReason?'PFT 금기 사유가 PU 의뢰서에 반영됐습니다. 빨간 칸은 의료진이 확인할 부분입니다.':'입력 내용과 초안을 다시 대조하세요. 기존 초안은 자동으로 덮어쓰지 않습니다.','병력 다시 보기',1]:
-    isPU?['뇌동맥류가 확인되어 루틴에 따라 PFT 대신 호흡기내과 협진을 안내합니다.','PU 초안 보기',3]:
-    [demoHeading(f)+'   ·   원문과 확인한 병력을 대조해 보세요.','병력으로 돌아가기',1];
-  demoEl('demoPrompt').textContent=guide[0];
-  demoEl('demoStep').textContent='STEP 0'+step+' / 03';
-  demoEl('next-demo').textContent=guide[1];
-  demoEl('next-demo').onclick=()=>demoGo(guide[2]);
-  for(let i=1;i<=3;i++)demoEl('demo'+i).classList.toggle('active',i===step);
+  const btn=demoEl('demoDept');
+  btn.hidden=!['screen-cal','screen-find'].some(id=>demoEl(id).classList.contains('on'));
+  btn.textContent=(수술과?수술과말(수술과):'수술과 선택')+' ▾';
 }
-function demoGo(n){
-  const p=현재()||PATIENTS.find(x=>x.id===demoId);if(!p)return;
-  if(n===1||n===0){
-    if(!demoEl('screen-eval').classList.contains('on'))openEval(p.id);
-    if(n===0)document.querySelector('#vfBody [data-term="cerebral-aneurysm"][data-ans=yes]')?.click();
-    if (n===1) document.getElementById('vfBody').scrollIntoView({block:'nearest',inline:'nearest'});
-  }else{
-    demoSync();
-    const x=demoFlow();
-    const ready=x.상태==='금기'&&x.조치==='PU consult';
-    if(n===3&&!ready){demoGo(1);알림('먼저 본인 병력과 협진 사유를 확인하세요.');return;}
-    demoStage=n;openDraft('PU');
-    if(n===2)챗묻기('PFT 필요?');
-    if(n===3&&!p.drafts?.PU)demoEl('btnDraftForm').click();
-    const box=document.querySelector(n===2?'.chat-block':'.draft-main');
-    if(innerWidth<1180 || n===3 || box.getBoundingClientRect().bottom>innerHeight+10)box.scrollIntoView({block:'start',inline:'nearest'});
-  }
-  demoUpdate();
-}
-for(let i=1;i<=3;i++)demoEl('demo'+i).onclick=()=>demoGo(i);
 const demoHeader=demoEl('contest');
 new window.ResizeObserver(()=>{
-  document.documentElement.style.setProperty('--guide-height',demoHeader.offsetHeight+'px');
+  document.documentElement.style.setProperty('--bar-height',demoHeader.offsetHeight+'px');
   챗칸맞추기();
 }).observe(demoHeader);
-demoEl('toggleGuide').onclick=event=>{
-  const collapsed=demoHeader.classList.toggle('guide-off');
-  event.currentTarget.setAttribute('aria-expanded',String(!collapsed));
-  event.currentTarget.textContent=collapsed?'가이드 펼치기':'가이드 접기';
+demoEl('reset-demo').onclick=()=>{
+  if ((!PATIENTS.length && !안저장) || confirm('이 탭의 가상 환자와 입력 내용을 모두 지울까요?')) location.reload();
 };
-demoEl('reset-demo').onclick=()=>location.reload();
 demoEl('demoDept').onclick=demoDepartment;
-document.addEventListener('click',()=>queueMicrotask(demoUpdate));
-document.addEventListener('input',()=>queueMicrotask(demoUpdate));
-// 원본의 파일 변환을 거쳐 기존 가상 환자에도 새 검사 기록 칸을 마련한다.
-const sample=P.parseFile(JSON.stringify({"format": "preop-eval", "schemaVersion": 17, "savedAt": "2026-12-17T12:21:46.997Z", "patients": [{"schemaVersion": 17, "id": "pmxrj3uzxjm6s", "emr": "V-0072", "name": "가상환자 A", "sex": "F", "age": 72, "op": "2026-12-20", "adm": "2026-12-19", "opName": "Lumbar decompression", "dx": "Lumbar stenosis", "done": false, "important": false, "opStatus": null, "ul": "Cerebral aneurysm", "memo": "", "labs": [{"label": "CBC / PT (Hb, Plt, …)", "fixed": true, "state": "done", "note": "", "auto": true}, {"label": "Electrolyte", "fixed": true, "state": "done", "note": "", "auto": true}, {"label": "UA", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "LFT", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "HbA1C", "fixed": true, "state": "done", "note": "", "auto": true}, {"label": "eGFR", "fixed": true, "state": "done", "note": "", "auto": true}], "labDate": "12/17", "cxr": {"state": "done", "note": "No active lung lesion."}, "ecg": {"state": "done", "note": "Normal sinus rhythm."}, "img": {"MRI": [], "CT": [], "XR": [], "ETC": []}, "selfMed": "없음", "termChecks": {}, "opNote": "", "depts": [{"code": "CA", "items": [{"label": "Old age", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "HTN", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Ischemic Heart Disease / HF", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Arrhythmia", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Abnormal ECG", "fixed": true, "state": "none", "note": "", "auto": true}], "memo": ""}, {"code": "PU", "items": [{"label": "PFT 금기", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Asthma", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "COPD / Restrictive", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Tb / Covid", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Abnormal CXR", "fixed": true, "state": "none", "note": "", "auto": true}], "memo": ""}, {"code": "EC", "items": [{"label": "DM T1 / T2", "fixed": true, "state": "none", "note": "", "auto": true}, {"label": "Thyroid", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Adrenal", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "Steroid", "fixed": true, "state": null, "note": "", "auto": false}], "memo": ""}, {"code": "NE", "items": [{"label": "E' imbalance", "fixed": true, "state": "none", "note": "", "auto": true}, {"label": "UA", "fixed": true, "state": null, "note": "", "auto": false}, {"label": "eGFR", "fixed": true, "state": "none", "note": "", "auto": true}], "memo": ""}, {"code": "GE", "items": [{"label": "LFT", "fixed": true, "state": null, "note": "", "auto": false}], "memo": ""}], "drafts": {}, "labValues": [{"test": "K", "value": 5.4, "text": "5.4", "originalName": "K", "date": "2026-12-14", "time": "09:30", "unit": "mmol/L", "flag": "H"}, {"test": "Na", "value": 140, "text": "140", "originalName": "Na", "date": "2026-12-17", "time": "09:30", "unit": "mmol/L", "flag": ""}, {"test": "K", "value": 4.3, "text": "4.3", "originalName": "K", "date": "2026-12-17", "time": "09:30", "unit": "mmol/L", "flag": ""}, {"test": "Cl", "value": 103, "text": "103", "originalName": "Cl", "date": "2026-12-17", "time": "09:30", "unit": "mmol/L", "flag": ""}, {"test": "HbA1c", "value": 5.4, "text": "5.4", "originalName": "HbA1c", "date": "2026-12-17", "time": "09:30", "unit": "%", "flag": ""}, {"test": "Hb", "value": 13, "text": "13", "originalName": "Hb", "date": "2026-12-17", "time": "09:30", "unit": "g/dL", "flag": ""}, {"test": "Plt", "value": 260, "text": "260", "originalName": "Plt", "date": "2026-12-17", "time": "09:30", "unit": "x10³/μL", "flag": ""}, {"test": "Cr", "value": 0.8, "text": "0.8", "originalName": "Cr", "date": "2026-12-17", "time": "09:30", "unit": "mg/dL", "flag": ""}, {"test": "eGFR", "value": 89, "text": "89", "originalName": "eGFR", "date": "2026-12-17", "time": "09:30", "unit": "mL/min", "flag": ""}], "checklist": [], "confirms": [{"label": "D-2  V/S · BS", "fixed": true, "state": null, "note": ""}, {"label": "D-1  V/S · BS", "fixed": true, "state": null, "note": ""}, {"label": "D-Day  V/S · BS", "fixed": true, "state": null, "note": ""}, {"label": "동요치", "fixed": true, "state": null, "note": ""}, {"label": "URI Sx.", "fixed": true, "state": null, "note": ""}, {"label": "알레르기", "fixed": true, "state": null, "note": ""}, {"label": "BMI", "fixed": true, "state": null, "note": ""}, {"label": "IOM Monitor", "fixed": true, "state": null, "note": ""}, {"label": "ICU SAVE", "fixed": true, "state": null, "note": ""}], "survey": [{"label": "설문지", "fixed": true, "state": null, "note": ""}, {"label": "BMD", "fixed": true, "state": null, "note": ""}]}], "notes": {}, "forms": {}, "dept": "NS", "virtual": true}));
-if (!sample.ok || sample.문제.length) throw new Error('가상 환자 형식을 확인하세요.');
-PATIENTS=sample.data.patients;
-const demoId=PATIENTS[0].id;
-// 공모전 예시의 수술일을 펼쳐 두되, 수술과는 방문자가 선택한다.
-수술과='';
-selected=PATIENTS[0].op;
-cursor=new Date(selected+'T00:00:00');
-규칙한바퀴();
 showCal();
-demoUpdate();
 demoDepartment();
 
 </script>
