@@ -1,0 +1,24 @@
+{
+  "name": "preop-copilot-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "test": "node --test test.mjs",
+    "build": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260730.0",
+    "wrangler": "4.176.0"
+  },
+  "description": "가상 환자 5명으로 수술 전 평가를 연습하는 Preop Copilot 시연 페이지",
+  "cloudflare": {
+    "bindings": {
+      "QWEN_API_KEY": {
+        "description": "Alibaba Cloud Model Studio에서 발급한 **Singapore 일반 API 키**를 여기에만 입력하세요. 가상 사례의 병력 정리에 qwen3.5-flash를 호출하며 사용료가 발생할 수 있습니다."
+      }
+    }
+  }
+}
