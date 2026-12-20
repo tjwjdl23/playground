@@ -12436,7 +12436,7 @@ window.addEventListener('beforeunload', e => {
    ═══════════════════════════════════════════════ */
 let demoCount=0;
 function virtualNumber(n){
-  return n <= 9 ? String(n).repeat(9) : String(n).padStart(9,'0');
+  return n <= 9 ? String(n).repeat(8) : String(n).padStart(8,'0');
 }
 const demoEl=id=>document.getElementById(id);
 // 환자 자료가 바뀐 뒤에는 마지막 규칙 답변도 동일한 판단 흐름으로 갱신한다.
