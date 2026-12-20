@@ -12610,13 +12610,13 @@ function reviewProblem(data){
     workspace:'Qwen 키를 발급한 워크스페이스와 서버 설정을 확인해 주세요.',
     region:'서버 연결 지역과 Qwen 계정의 이용 가능 지역을 확인해 주세요.',
     account:'Qwen 계정의 이용 제한 또는 인증 상태를 확인해 주세요.',
-    model_permission:'현재 API 키에 Qwen3.5-Flash 사용 권한이 있는지 확인해 주세요.',
+    model_permission:'현재 API 키에 Qwen3.6-Flash 사용 권한이 있는지 확인해 주세요.',
     gateway:'Qwen 접속 경로에서 요청이 차단됐습니다. 서버 연결 설정을 확인해 주세요.',
     plan:'현재 서버에는 종량제용 Qwen API 키가 필요합니다.',
     permission:'Qwen이 요청을 거부했습니다. 모델 사용 권한과 접근 제한을 확인해 주세요.',
     billing:'Qwen 계정의 결제 상태 또는 예산 한도를 확인해 주세요.',
     quota:'Qwen 사용량 한도에 도달했습니다. 계정의 무료 한도 설정을 확인해 주세요.',
-    model:'현재 계정과 리전에서 Qwen3.5-Flash를 찾을 수 없습니다.',
+    model:'현재 계정과 리전에서 Qwen3.6-Flash를 찾을 수 없습니다.',
     request:'Qwen이 요청 형식을 받아들이지 않았습니다.',
     rate:'Qwen 요청이 일시적으로 제한됐습니다.',
     provider:'Qwen 서버에서 일시적인 오류가 발생했습니다.',
@@ -12688,7 +12688,7 @@ function reviewPanel(p,turn=null){
     return '<div class="qr-line"><b>'+esc(ko)+'</b> · '+esc(en)+btn+'<span>원문 「'+esc(quote)+'」</span></div>';
   }).join('');
   const empty=state?.rows && !lines.length?'<small>이 주제와 연결된 AI 근거가 없습니다. 위의 규칙 판정을 확인하세요.</small>':'';
-  return '<div class="qr-review" aria-live="polite"><div class="qr-header"><strong>Qwen3.5-Flash · '+title+'</strong>'+action+'</div><small class="'+(state?.error?'qr-error':'')+'">'+esc(info)+'</small>'+rows+empty+'</div>';
+  return '<div class="qr-review" aria-live="polite"><div class="qr-header"><strong>Qwen3.6-Flash · '+title+'</strong>'+action+'</div><small class="'+(state?.error?'qr-error':'')+'">'+esc(info)+'</small>'+rows+empty+'</div>';
 }
 function refreshReviewPanel(){
   const p=curPt && 현재();
@@ -12718,7 +12718,7 @@ async function startReview(p){
       if(activeReview===job && sampleOf(p)===code && 현재()===p) reviewState.set(p,reviewProblem(obj));
       return;
     }
-    if(obj.model!=='qwen3.5-flash' || obj.code!==code || !Array.isArray(obj.matches) ||
+    if(obj.model!=='qwen3.6-flash' || obj.code!==code || !Array.isArray(obj.matches) ||
        !obj.matches.length || obj.matches.length>20) throw Error();
     for(const pair of obj.matches){
       if(!Array.isArray(pair)||pair.length!==2) throw Error();
