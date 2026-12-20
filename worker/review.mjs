@@ -1,5 +1,5 @@
 // Only the server's five synthetic notes ever go to this endpoint.
-export const MODEL = 'qwen3.5-flash';
+export const MODEL = 'qwen3.6-flash';
 const HOST = 'https://dashscope-intl.aliyuncs.com';
 export const allowedOrigin = 'https://tjwjdl23.github.io';
 export const codes = ['a','b','c','d','e'];

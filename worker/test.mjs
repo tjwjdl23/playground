@@ -81,7 +81,7 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
     for (const [i,{auth,url,data}] of calls.entries()){
       assert.equal(auth,'Bearer fake-for-unit-tests');
       assert.equal(url,'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
-      assert.equal(data.model,'qwen3.5-flash');assert.equal(data.enable_thinking,false);
+      assert.equal(data.model,'qwen3.6-flash');assert.equal(data.enable_thinking,false);
       assert.equal(data.messages[1].content,notes['abcde'[i]]);
       assert.doesNotMatch(JSON.stringify(data),/환자|[0-9]{8}/);
     }
@@ -108,7 +108,7 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
       const other=await mf.dispatchFetch('https://demo.invalid/api/status',{headers:{Origin:'https://unknown.invalid'}});
       assert.equal(other.headers.get('Access-Control-Allow-Origin'),null);
       assert.equal(res.status,200);
-      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'qwen3.5-flash',configured:Boolean(key)});
+      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'qwen3.6-flash',configured:Boolean(key)});
       assert.equal(calls,0);
     } finally {await mf.dispose()}
   }
