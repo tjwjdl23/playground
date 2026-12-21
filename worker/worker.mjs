@@ -28,7 +28,7 @@ export default {
       if(!configured) return Response.json({cause:'disabled'},{headers});
       try {
         const outcome=await instanceFor(env).connection();
-        return Response.json({model:MODEL,modelAccess:outcome.cause===null?'ok':'unverified',...outcome},{headers});
+        return Response.json({model:MODEL,check:'metadata_only',modelAccess:outcome.cause===null?'ok':'unverified',...outcome},{headers});
       } catch {return Response.json({cause:'offline'},{status:503,headers});}
     }
     // This read-only check never starts a review or returns any model output.

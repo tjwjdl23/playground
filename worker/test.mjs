@@ -78,8 +78,8 @@ test('5개 예시, 동시 호출 병합, 새 분석은 횟수 제한 없이 실�
     for (const [i,{auth,url,data}] of calls.entries()){
       assert.equal(auth,'Bearer fake-for-unit-tests');
       assert.equal(url,'https://api.openai.com/v1/chat/completions');
-      assert.equal(data.model,'gpt-5-nano');
-      assert.equal(data.reasoning_effort,'minimal');
+      assert.equal(data.model,'gpt-5.4-nano');
+      assert.equal(data.reasoning_effort,'none');
       assert.equal(data.store,false);
       assert.equal(data.max_completion_tokens,1600);
       for(const key of ['temperature','enable_thinking','max_tokens']) assert.ok(!Object.hasOwn(data,key));
@@ -107,7 +107,7 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
       const other=await mf.dispatchFetch('https://demo.invalid/api/status',{headers:{Origin:'https://unknown.invalid'}});
       assert.equal(other.headers.get('Access-Control-Allow-Origin'),null);
       assert.equal(res.status,200);
-      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'gpt-5-nano',reasoning_effort:'minimal',configured:Boolean(key)});
+      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'gpt-5.4-nano',reasoning_effort:'none',configured:Boolean(key)});
       assert.equal(calls,0);
     } finally {await mf.dispose()}
   }
@@ -117,7 +117,8 @@ test('오류 응답은 고정된 분류만 반환하고 원문과 키를 포함�
   for(const [status,code,kind] of [
     [400,'InvalidParameter','request'], [401,'invalid_api_key','auth'],
     [403,'unsupported_country_region_territory','region'], [403,'insufficient_permissions','permission'],
-    [404,'model_not_found','model'], [429,'insufficient_quota','quota'],
+    [404,'model_not_found','model'], [404,'model_deprecated','retired'],
+    [404,'not_found','endpoint'], [429,'insufficient_quota','quota'],
     [429,'rate_limit_exceeded','rate'], [400,'billing_hard_limit_reached','billing'], [500,'server_error','provider']
   ]){
     await assert.rejects(requestReview('test-credential',notes.a,terms,async()=>Response.json(
@@ -156,15 +157,15 @@ test('상태 조회는 무료이며 인증 오류 후에도 다시 시도할 수
   }finally{await mf.dispose()}
 });
 
-test('연결 점검은 GPT-5 nano 모델 정보만 조회하고 호출 횟수와 응답 원문을 보호한다',async()=>{
+test('연결 점검은 GPT-5.4 nano 모델 정보만 조회하고 호출 횟수와 응답 원문을 보호한다',async()=>{
   let calls=0;
   const mf=runtime('test-key',async req=>{
     calls++;
     assert.equal(req.method,'GET');
-    assert.equal(req.url,'https://api.openai.com/v1/models/gpt-5-nano');
+    assert.equal(req.url,'https://api.openai.com/v1/models/gpt-5.4-nano');
     assert.equal(req.headers.get('Authorization'),'Bearer test-key');
     assert.equal(req.body,null);
-    return Response.json({id:'gpt-5-nano',owned_by:'private-owner'});
+    return Response.json({id:'gpt-5.4-nano',owned_by:'private-owner'});
   });
   try{
     const url='https://demo.invalid/api/connection';
@@ -173,7 +174,7 @@ test('연결 점검은 GPT-5 nano 모델 정보만 조회하고 호출 횟수와
     assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,404);
     assert.equal(calls,0);
     const outcomes=await Promise.all([check(),check(),check()]);
-    for (const result of [...outcomes,await check()]) assert.deepEqual(result,{model:'gpt-5-nano',modelAccess:'ok',cause:null});
+    for (const result of [...outcomes,await check()]) assert.deepEqual(result,{model:'gpt-5.4-nano',modelAccess:'ok',check:'metadata_only',cause:null});
     assert.equal(calls,1);
     assert.equal((await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json()).state,'unused');
   }finally{await mf.dispose()}
@@ -206,4 +207,19 @@ test('시연 현황은 실제 설정 유형과 횟수만 읽고 외부 호출이
     assert.equal((await mf.dispatchFetch(url+'?x=1')).status,404);
     assert.equal(calls,0);
   }finally{await mf.dispose()}
+});
+
+test('모델 정보 조회 성공과 분석 요청 실패를 분리해 표시한다',async()=>{
+  const mf=runtime('test-key',async req=>req.method==='GET'
+    ? Response.json({id:'gpt-5.4-nano'})
+    : Response.json({error:{code:'model_not_found',message:'private'}},{status:404}));
+  try {
+    const lookup=await (await mf.dispatchFetch('https://demo.invalid/api/connection')).json();
+    assert.equal(lookup.check,'metadata_only');
+    assert.equal(lookup.modelAccess,'ok');
+    assert.deepEqual(await (await ask(mf)).json(),{error:'model',retryAfter:0});
+    const state=await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json();
+    assert.equal(state.state,'failed');
+    assert.equal(state.cause,'model');
+  } finally {await mf.dispose()}
 });

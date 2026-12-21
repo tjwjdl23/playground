@@ -1860,7 +1860,7 @@ body:has(#onePasteBack.on){overflow:hidden}
         </div>
         <div class="chat-foot">
           <div class="chat-llm-note" role="note" aria-label="AI 사용 안내">
-            <div><strong>웹 시연판</strong>은 기본 가상 사례 5건에 GPT-5 nano API를 사용합니다. 직접 입력한 내용과 질문은 전송하지 않습니다.</div>
+            <div><strong>웹 시연판</strong>은 기본 가상 사례 5건에 GPT-5.4 nano API를 사용합니다. 직접 입력한 내용과 질문은 전송하지 않습니다.</div>
             <div><strong>실제 프로그램</strong>은 PC에 설치된 로컬 LLM만 사용합니다.</div>
           </div>
           규칙 표·참조표 기반 · 이름·등록번호 미전송 · 최종 판단은 의료진
@@ -12610,18 +12610,20 @@ function reviewProblem(data){
     permission:'OpenAI API 호출 권한을 확인해 주세요.',
     billing:'OpenAI API 결제 상태 또는 예산 한도를 확인해 주세요.',
     quota:'OpenAI API 잔액 또는 사용 한도를 확인해 주세요.',
-    model:'현재 프로젝트에서 GPT-5 nano를 사용할 수 없습니다.',
+    model:'OpenAI가 GPT-5.4 nano를 찾지 못했습니다. 모델 지원 여부와 프로젝트 권한을 확인해 주세요.',
+    retired:'OpenAI에서 이 모델의 지원을 종료했습니다. 시연 서버의 모델을 변경해 주세요.',
+    endpoint:'OpenAI API에 요청한 경로를 찾지 못했습니다. 시연 서버 설정을 확인해 주세요.',
     request:'OpenAI API가 요청 형식을 받아들이지 않았습니다.',
     rate:'OpenAI API 요청이 일시적으로 제한됐습니다.',
     provider:'OpenAI 서버에서 일시적인 오류가 발생했습니다.',
-    timeout:'GPT-5 nano 응답 시간이 초과됐습니다.',
+    timeout:'GPT-5.4 nano 응답 시간이 초과됐습니다.',
     network:'시연 서버가 OpenAI에 연결되지 않았습니다.',
     offline:'시연 서버에서 분석 요청을 처리하지 못했습니다.',
     upstream:'OpenAI API가 요청을 처리하지 못했습니다.',
-    incomplete:'GPT-5 nano 응답이 중간에 끝났습니다.',
-    format:'GPT-5 nano 응답이 예상한 형식과 달라 표시할 수 없습니다.',
-    empty:'GPT-5 nano의 답변이 비어 있습니다.',
-    evidence:'GPT-5 nano 응답에서 원문과 일치하는 근거를 확인하지 못했습니다.'
+    incomplete:'GPT-5.4 nano 응답이 중간에 끝났습니다.',
+    format:'GPT-5.4 nano 응답이 예상한 형식과 달라 표시할 수 없습니다.',
+    empty:'GPT-5.4 nano의 답변이 비어 있습니다.',
+    evidence:'GPT-5.4 nano 응답에서 원문과 일치하는 근거를 확인하지 못했습니다.'
   };
   const kind=data.cause || data.error;
   const error=Object.hasOwn(messages,kind) ? messages[kind] :
@@ -12660,7 +12662,7 @@ function reviewPanel(p,turn=null){
   let info='기본 가상 사례 코드만 전송합니다. 직접 입력한 내용과 대화는 보내지 않습니다.';
   if(state?.busy) {
     action='<button type="button" data-qr="cancel">그만 보기</button>';
-    info='GPT-5 nano가 예시 기록에서 의학 용어를 정리하고 있습니다. 규칙 결과는 바로 확인할 수 있습니다.';
+    info='GPT-5.4 nano가 예시 기록에서 의학 용어를 정리하고 있습니다. 규칙 결과는 바로 확인할 수 있습니다.';
   } else if(state?.error) {
     info=state.error+' 규칙 결과와 직접 추가는 그대로 사용할 수 있습니다.';
     if(state.retryAt>Date.now()){
@@ -12678,7 +12680,7 @@ function reviewPanel(p,turn=null){
     return '<div class="qr-line"><b>'+esc(ko)+'</b> · '+esc(en)+btn+'<span>원문 「'+esc(quote)+'」</span></div>';
   }).join('');
   const empty=state?.rows && !lines.length?'<small>이 주제와 연결된 AI 근거가 없습니다. 위의 규칙 판정을 확인하세요.</small>':'';
-  return '<div class="qr-review" aria-live="polite"><div class="qr-header"><strong>GPT-5 nano · '+title+'</strong>'+action+'</div><small class="'+(state?.error?'qr-error':'')+'">'+esc(info)+'</small>'+rows+empty+'</div>';
+  return '<div class="qr-review" aria-live="polite"><div class="qr-header"><strong>GPT-5.4 nano · '+title+'</strong>'+action+'</div><small class="'+(state?.error?'qr-error':'')+'">'+esc(info)+'</small>'+rows+empty+'</div>';
 }
 function refreshReviewPanel(){
   const p=curPt && 현재();
@@ -12710,7 +12712,7 @@ async function startReview(p){
       if(activeReview===job && sampleOf(p)===code && 현재()===p) fail(reviewProblem(obj));
       return;
     }
-    if(obj.model!=='gpt-5-nano' || obj.code!==code || !Array.isArray(obj.matches) ||
+    if(obj.model!=='gpt-5.4-nano' || obj.code!==code || !Array.isArray(obj.matches) ||
        !obj.matches.length || obj.matches.length>20) throw Error();
     for(const pair of obj.matches){
       if(!Array.isArray(pair)||pair.length!==2) throw Error();

@@ -1,6 +1,6 @@
 // Only the server's five synthetic notes ever go to this endpoint.
-export const MODEL = 'gpt-5-nano';
-export const EFFORT = 'minimal';
+export const MODEL = 'gpt-5.4-nano';
+export const EFFORT = 'none';
 const API = 'https://api.openai.com/v1';
 export const allowedOrigin = 'https://tjwjdl23.github.io';
 export const codes = ['a','b','c','d','e'];
@@ -29,7 +29,9 @@ function providerError(status, body) {
   if (status===401 || code==='invalid_api_key') return 'auth';
   if (code==='insufficient_quota') return 'quota';
   if (status===402 || code.startsWith('billing_')) return 'billing';
-  if (status===404 || code==='model_not_found') return 'model';
+  if (code==='model_deprecated' || code==='model_retired') return 'retired';
+  if (code==='model_not_found') return 'model';
+  if (status===404) return 'endpoint';
   if (code==='unsupported_country_region_territory') return 'region';
   if (status===403) return 'permission';
   if (status===429) return 'rate';

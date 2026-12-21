@@ -17,7 +17,7 @@
   "cloudflare": {
     "bindings": {
       "GPT_API_KEY": {
-        "description": "OpenAI에서 발급한 **프로젝트 API 키**를 여기에만 입력하세요. 가상 사례의 병력 정리에 GPT-5 nano를 호출하며 사용료가 발생할 수 있습니다."
+        "description": "OpenAI에서 발급한 **프로젝트 API 키**를 여기에만 입력하세요. 가상 사례의 병력 정리에 GPT-5.4 nano를 호출하며 사용료가 발생할 수 있습니다."
       }
     }
   }
