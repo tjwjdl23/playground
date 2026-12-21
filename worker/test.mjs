@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
-import { readFileSync } from 'node:fs';
-import { allowedOrigin, verify, requestReview, checkConnection, endpointType } from './review.mjs';
+import { allowedOrigin, verify, requestReview, checkConnection } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 test('실제 예시 원문과 근거가 불일치하면 무시',async()=>{
@@ -13,10 +12,10 @@ test('실제 예시 원문과 근거가 불일치하면 무시',async()=>{
   await assert.rejects(requestReview('test',notes.a,terms,async()=>Response.json({choices:[{finish_reason:'length'}]})));
   await assert.rejects(requestReview('test',notes.a,terms,async()=>Response.json({choices:[{finish_reason:'stop',message:{content:'incorrect'}}]})));
 });
-function runtime(key,service,workspace) {
+function runtime(key,service) {
   return new Miniflare({
     compatibilityDate:'2026-04-01',modules:true,scriptPath:'worker.mjs',
-    bindings:{QWEN_API_KEY:key,...(workspace?{QWEN_WORKSPACE_ID:workspace}:{})},
+    bindings:{GPT_API_KEY:key,QWEN_API_KEY:'old-key-must-never-be-used'},
     durableObjects:{REVIEWS:{className:'Reviews',useSQLite:true}},
     outboundService:service
   });
@@ -34,14 +33,14 @@ test('시연 데이터 외 입력 거부, 키 없을 때 차단',async()=>{
     assert.equal((await ask(mf,'a',{body:'opaque'})).status,400);
   } finally {await mf.dispose()}
 });
-test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',async()=>{
+test('5개 예시, 동시 호출 병합, 새 분석은 횟수 제한 없이 실행',async()=>{
   const calls=[];
   const mf=runtime('fake-for-unit-tests',async req=>{
     const data=await req.json();
     calls.push({url:req.url,auth:req.headers.get('Authorization'),data});
     const note=data.messages[1].content;
     if(note===notes.e) return new Response(null,{status:429});
-    const matches=terms.filter(t=>note.includes(t[2])).map(t=>[t[0],t[2]]);
+    const matches=terms.filter(t=>note.includes(t[2])).map(t=>({label:t[0],quote:t[2]}));
     await new Promise(resolve=>setTimeout(resolve,50));
     return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({matches})}}]});
   });
@@ -52,7 +51,6 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
     assert.ok(res.matches.length && res.code==='a');
     assert.equal(a[0].headers.get('Access-Control-Allow-Origin'),allowedOrigin);
     for (const r of a.slice(1)) assert.equal(r.status,200);
-    assert.equal((await (await ask(mf)).json()).cached,true);
     assert.equal(calls.length,1);
     for (const c of 'bcd') assert.equal((await ask(mf,c)).status,200);
     const rate=await ask(mf,'e');
@@ -62,40 +60,41 @@ test('5개 예시, 동시 호출 병합 및 결과 재사용, 호출 한도',asy
     const wait=await second.json();
     assert.equal(wait.error,'wait');
     assert.equal(wait.cause,'rate');
-    assert.equal(wait.remaining,2);
+    assert.ok(!Object.hasOwn(wait,'remaining'));
     assert.ok(wait.retryAfter>0 && wait.retryAfter<=30);
     assert.equal(second.headers.get('Retry-After'),String(wait.retryAfter));
     const history=await (await mf.dispatchFetch('https://demo.invalid/api/status/e')).json();
     assert.equal(history.cause,'rate');
     assert.equal(history.state,'failed');
-    assert.equal(history.remaining,2);
     const done=await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json();
-    assert.equal(done.state,'cached');
+    assert.equal(done.state,'completed');
     assert.ok(!Object.hasOwn(done,'result'));
     const summary=await (await mf.dispatchFetch('https://demo.invalid/api/status/demo')).text();
-    assert.match(summary,/싱가포르 공용/);
-    assert.match(summary,/김환자  재사용 가능/);
-    assert.match(summary,/유환자  2회 남음 · 이전 시도 실패 \(rate\)/);
+    assert.match(summary,/OpenAI 키 등록됨/);
+    assert.match(summary,/김환자  분석 완료/);
+    assert.match(summary,/유환자  이전 시도 실패 \(rate\)/);
     assert.doesNotMatch(summary,/fake-for-unit-tests|HTN|COPD/);
     assert.equal(calls.length,5);
     for (const [i,{auth,url,data}] of calls.entries()){
       assert.equal(auth,'Bearer fake-for-unit-tests');
-      assert.equal(url,'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
-      assert.equal(data.model,'qwen3.6-flash');assert.equal(data.enable_thinking,false);
+      assert.equal(url,'https://api.openai.com/v1/chat/completions');
+      assert.equal(data.model,'gpt-5-nano');
+      assert.equal(data.reasoning_effort,'minimal');
+      assert.equal(data.store,false);
+      assert.equal(data.max_completion_tokens,1600);
+      for(const key of ['temperature','enable_thinking','max_tokens']) assert.ok(!Object.hasOwn(data,key));
+      assert.equal(data.response_format.type,'json_schema');
+      assert.equal(data.response_format.json_schema.strict,true);
+      const item=data.response_format.json_schema.schema.properties.matches.items;
+      assert.deepEqual(item.required,['label','quote']);
+      assert.deepEqual(item.properties.label.enum,terms.map(t=>t[0]));
+      assert.deepEqual(data.messages.map(m=>m.role),['developer','user']);
       assert.equal(data.messages[1].content,notes['abcde'[i]]);
       assert.doesNotMatch(JSON.stringify(data),/환자|[0-9]{8}/);
     }
-    // Simulate elapsed cooldown without waiting for real time.
-    const copy=readFileSync('worker.mjs','utf8').replace('const COOLDOWN_MS=30000','const COOLDOWN_MS=0');
-    const fail=new Miniflare({compatibilityDate:'2026-04-01',modules:true,script:copy,scriptPath:'worker.mjs',
-      bindings:{QWEN_API_KEY:'test'},durableObjects:{REVIEWS:{className:'Reviews',useSQLite:true}},
-      outboundService:()=>new Response(null,{status:500})});
-    try {
-      for(let i=0;i<3;i++)assert.equal((await ask(fail)).status,503);
-      const exhausted=await ask(fail);
-      assert.equal(exhausted.status,429);
-      assert.deepEqual(await exhausted.json(),{error:'limit',cause:'provider',remaining:0});
-    } finally{await fail.dispose()}
+    // 20 additional requests exceed both former limits (3 per case, 15 total).
+    for(let i=0;i<20;i++) assert.equal((await ask(mf)).status,200);
+    assert.equal(calls.length,25);
   } finally {await mf.dispose()}
 });
 test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되지 않는다',async()=>{
@@ -108,7 +107,7 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
       const other=await mf.dispatchFetch('https://demo.invalid/api/status',{headers:{Origin:'https://unknown.invalid'}});
       assert.equal(other.headers.get('Access-Control-Allow-Origin'),null);
       assert.equal(res.status,200);
-      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'qwen3.6-flash',configured:Boolean(key)});
+      assert.deepEqual(await res.json(),{app:'preop-copilot',model:'gpt-5-nano',reasoning_effort:'minimal',configured:Boolean(key)});
       assert.equal(calls,0);
     } finally {await mf.dispose()}
   }
@@ -117,9 +116,9 @@ test('상태 확인에는 키나 모델 호출이 필요 없고 키가 노출되
 test('오류 응답은 고정된 분류만 반환하고 원문과 키를 포함하지 않는다',async()=>{
   for(const [status,code,kind] of [
     [400,'InvalidParameter','request'], [401,'invalid_api_key','auth'],
-    [403,'Model.AccessDenied','model_permission'], [403,'AccessDenied','permission'], [403,'Arrearage','billing'],
-    [403,'AllocationQuota.FreeTierOnly','quota'], [404,'model_not_found','model'],
-    [429,'Throttling','rate'], [429,'BudgetLimitExceeded','billing'], [500,'InternalError','provider']
+    [403,'unsupported_country_region_territory','region'], [403,'insufficient_permissions','permission'],
+    [404,'model_not_found','model'], [429,'insufficient_quota','quota'],
+    [429,'rate_limit_exceeded','rate'], [400,'billing_hard_limit_reached','billing'], [500,'server_error','provider']
   ]){
     await assert.rejects(requestReview('test-credential',notes.a,terms,async()=>Response.json(
       {error:{code,message:'sk-private-value'}},{status,headers:{'Retry-After':'45'}})),
@@ -136,7 +135,7 @@ test('형식이 달라도 원문과 표준 용어를 검증하고 실제 입력�
   await assert.rejects(requestReview('test',notes.a,terms,answer('{"matches":[["Hypertension","Made up"]]}')),e=>e.kind==='evidence');
   await assert.rejects(requestReview('test',notes.a,terms,answer('not json')),e=>e.kind==='format');
 });
-test('상태 조회는 모델을 호출하지 않고 재시도 중에도 인증 오류와 대기 시간을 보존한다',async()=>{
+test('상태 조회는 무료이며 인증 오류 후에도 다시 시도할 수 있다',async()=>{
   let count=0;
   const mf=runtime('test-credential',async()=>{
     count++;
@@ -148,28 +147,24 @@ test('상태 조회는 모델을 호출하지 않고 재시도 중에도 인증 
     assert.equal(count,0);
     const first=await (await ask(mf)).json();
     assert.equal(first.error,'auth');
-    assert.equal(first.remaining,2);
-    const again=await (await ask(mf)).json();
-    assert.equal(again.error,'wait');
-    assert.equal(again.cause,'auth');
-    assert.equal(again.remaining,2);
+    for(let i=0;i<4;i++) assert.equal((await (await ask(mf)).json()).error,'auth');
     const status=await (await check()).json();
     assert.equal(status.cause,'auth');
     assert.equal(status.configured,true);
-    assert.equal(count,1);
-    assert.doesNotMatch(JSON.stringify([first,again,status]),/sk-private-value|test-credential|HTN/);
+    assert.equal(count,5);
+    assert.doesNotMatch(JSON.stringify([first,status]),/sk-private-value|test-credential|HTN/);
   }finally{await mf.dispose()}
 });
 
-test('연결 점검은 모델 목록만 조회하고 호출 횟수와 응답 원문을 보호한다',async()=>{
+test('연결 점검은 GPT-5 nano 모델 정보만 조회하고 호출 횟수와 응답 원문을 보호한다',async()=>{
   let calls=0;
   const mf=runtime('test-key',async req=>{
     calls++;
     assert.equal(req.method,'GET');
-    assert.equal(req.url,'https://dashscope-intl.aliyuncs.com/api/v1/models?page_no=1&page_size=1');
+    assert.equal(req.url,'https://api.openai.com/v1/models/gpt-5-nano');
     assert.equal(req.headers.get('Authorization'),'Bearer test-key');
     assert.equal(req.body,null);
-    return Response.json({output:{models:[{id:'private-model'}]}});
+    return Response.json({id:'gpt-5-nano',owned_by:'private-owner'});
   });
   try{
     const url='https://demo.invalid/api/connection';
@@ -178,39 +173,34 @@ test('연결 점검은 모델 목록만 조회하고 호출 횟수와 응답 원
     assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,404);
     assert.equal(calls,0);
     const outcomes=await Promise.all([check(),check(),check()]);
-    for (const result of [...outcomes,await check()]) assert.deepEqual(result,{modelList:'ok',cause:null});
+    for (const result of [...outcomes,await check()]) assert.deepEqual(result,{model:'gpt-5-nano',modelAccess:'ok',cause:null});
     assert.equal(calls,1);
-    assert.equal((await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json()).remaining,3);
+    assert.equal((await (await mf.dispatchFetch('https://demo.invalid/api/status/a')).json()).state,'unused');
   }finally{await mf.dispose()}
 });
-test('정해진 싱가포르 주소에만 연결하고 403 오류 원문을 표시하지 않는다',async()=>{
-  const reject=message=>async()=>Response.json({error:{code:'AccessDenied',message:message+' private-key'}},{status:403});
-  for(const [message,cause] of [['IP not allowed','ip'],['service not activated','activation'],['invalid workspace','workspace'],['account suspended','account'],['insufficient balance','billing'],['access to this model is forbidden','model_permission']]){
-    assert.deepEqual(await checkConnection('test',undefined,reject(message)),{cause});
-  }
-  assert.deepEqual(await checkConnection('sk-ws-test','',reject('denied')),{cause:'permission',checkWorkspace:true});
-  let calls=0;
-  const probe=async (url,options)=>{calls++;assert.equal(options.redirect,'manual');assert.equal(url,'https://ws-sample.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models');return Response.json({data:[]})};
-  assert.deepEqual(await checkConnection('test','ws-sample',probe),{cause:null});
-  for(const id of ['ws-sample.invalid','ws-sample/path','ws-sample@other.test','ws-test:83'])
-    assert.deepEqual(await checkConnection('test',id,probe),{cause:'workspace'});
-  assert.deepEqual(await checkConnection('sk-sp-example',undefined,probe),{cause:'plan'});
-  assert.equal(calls,1);
+test('인증 실패 시 원문을 표시하지 않고 다른 모델이나 호스트로 우회하지 않는다',async()=>{
+  const rejected=async()=>Response.json({error:{message:'sk-private-key'}},{status:403});
+  assert.deepEqual(await checkConnection('test',rejected),{cause:'permission'});
+  assert.deepEqual(await checkConnection('',rejected),{cause:'disabled'});
+  assert.deepEqual(await checkConnection('sk-***',rejected),{cause:'key_format'});
+  const wrongModel=async (url,options)=>{
+    assert.equal(options.redirect,'manual');
+    return Response.json({id:'other-model'});
+  };
+  assert.deepEqual(await checkConnection('test',wrongModel),{cause:'format'});
 });
 
 test('시연 현황은 실제 설정 유형과 횟수만 읽고 외부 호출이나 키 노출이 없다',async()=>{
-  assert.equal(endpointType('',''),'disabled');
-  assert.equal(endpointType('test','invalid.host'),'invalid');
   let calls=0;
-  const mf=runtime('test-nonpublic',async()=>{calls++;throw Error('unexpected')},'ws-notpublic');
+  const mf=runtime('test-nonpublic',async()=>{calls++;throw Error('unexpected')});
   const url='https://demo.invalid/api/status/demo';
   try{
     const res=await mf.dispatchFetch(url);
     assert.equal(res.status,200);
     assert.equal(res.headers.get('Cache-Control'),'no-store');
     const summary=await res.text();
-    assert.match(summary,/싱가포르 전용 \(workspace\)/);
-    assert.equal(summary.match(/3회 남음 · 미사용/g).length,5);
+    assert.match(summary,/OpenAI 키 등록됨/);
+    assert.equal(summary.match(/미사용/g).length,5);
     assert.doesNotMatch(summary,/notpublic|nonpublic|aliyuncs|HTN/);
     assert.equal((await mf.dispatchFetch(url,{method:'POST'})).status,404);
     assert.equal((await mf.dispatchFetch(url+'?x=1')).status,404);

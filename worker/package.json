@@ -16,8 +16,8 @@
   "description": "가상 환자 5명으로 수술 전 평가를 연습하는 Preop Copilot 시연 페이지",
   "cloudflare": {
     "bindings": {
-      "QWEN_API_KEY": {
-        "description": "Alibaba Cloud Model Studio에서 발급한 **Singapore 일반 API 키**를 여기에만 입력하세요. 가상 사례의 병력 정리에 qwen3.6-flash를 호출하며 사용료가 발생할 수 있습니다."
+      "GPT_API_KEY": {
+        "description": "OpenAI에서 발급한 **프로젝트 API 키**를 여기에만 입력하세요. 가상 사례의 병력 정리에 GPT-5 nano를 호출하며 사용료가 발생할 수 있습니다."
       }
     }
   }
