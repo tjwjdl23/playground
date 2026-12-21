@@ -12897,6 +12897,7 @@ function 정리글(지금 = 지금정리()) {
 /** 정리를 다시 그린다 — 체크리스트 「확인할 것」 칸과 협진 화면 「이 환자 정리」. 환자 값이 바뀔 때 (대화는 그대로).
     판정은 한 번만 돌려 두 칸이 나눠 쓴다 */
 function 챗정리그리기() {
+  챗모델표시();
   const 지금 = 지금정리();
   const vf = document.getElementById('vfBody');
   if (vf) {
@@ -12976,13 +12977,7 @@ function 챗한턴(t, i) {
 /** 다시 그린다. 질문으로=true 면 마지막 질문을 칸 맨 위로 — 답과 원문 줄을 위에서부터 읽게 (맨 아래로 가면 줄만 보인다) */
 function 챗그리기(질문으로) {
   const box = document.getElementById('chatScroll');
-  const remote = curPt && !챗연결 && chatCase(현재());
-  if (!챗연결) {
-    const model = document.getElementById('chatModel');
-    model.querySelector('.cm-t').textContent = remote ? 'GPT-5.4 nano' : '규칙 답변';
-    model.title = remote ? '기본 가상 사례 질문을 OpenAI로 보냅니다.' : '수정하거나 추가한 사례는 GPT에 전송하지 않습니다.';
-  }
-  if (!챗끊개) document.getElementById('chatGo').textContent = remote ? 'GPT에 묻기' : '묻기';
+  챗모델표시();
   const 조회중 = ['기록', '판독', '상담'].includes(챗대화.at(-1)?.찾은.갈래);
   const 정리 = 조회중
     ? `<details class="ca-report chat-patient"${!질문으로 && box.querySelector('.chat-patient[open]') ? ' open' : ''}><summary>이 환자 전체 평가 보기</summary>${정리글()}</details>`
@@ -13005,28 +13000,34 @@ function 챗답보이기(t) {
 }
 
 function 챗모델표시(문제) {
+  const remote = curPt && !챗연결 && chatCase(현재());
+  if (!챗끊개) document.getElementById('chatGo').textContent = remote ? 'GPT에 묻기' : '묻기';
   const el = document.getElementById('chatModel');
   const 글칸 = el.querySelector('.cm-t');   // ▾ 는 글 밖에 둔다 — 이름이 길어 「…」 로 줄어도 남게
-  el.classList.toggle('ok', Boolean(챗연결));
-  el.classList.toggle('off', !챗연결 && Boolean(문제));
+  el.classList.toggle('ok', Boolean(챗연결 || remote));
+  el.classList.toggle('off', !챗연결 && !remote && Boolean(문제));
   if (챗연결?.종류 === '내장') {
     글칸.textContent = `${챗연결.모델} · ${챗연결.브라우저}`;
     el.title = `${챗연결.이름} 모델 — 이 PC 의 브라우저 안에서만 돕니다. 눌러서 다른 모델로 바꿉니다`;
   } else if (챗연결) {
     글칸.textContent = `${챗연결.모델} · 이 PC`;
     el.title = `${챗연결.이름} (${챗연결.주소}) — 이 PC 안에서만 돕니다. 눌러서 다른 모델로 바꿉니다`;
+  } else if (remote) {
+    글칸.textContent = 'GPT-5.4 nano';
+    el.title = '기본 가상 사례 질문을 OpenAI로 보냅니다.';
   } else if (문제) {
     글칸.textContent = '규칙 답변 · 내장 AI 미연결';
     el.title = `${문제} — 눌러서 이 PC 의 모델을 다시 찾습니다`;
   } else {
-    글칸.textContent = '규칙 답변 · 브라우저 AI 선택';
-    el.title = '기본 가상환자는 GPT로 질문할 수 있습니다.';
+    글칸.textContent = '규칙 답변';
+    el.title = '수정하거나 추가한 사례는 GPT에 전송하지 않습니다.';
   }
 }
 
 function 챗단추맞추기() {
   const b = document.getElementById('chatGo');
-  b.textContent = 챗끊개 ? '멈춤' : '묻기';
+  if (챗끊개) b.textContent = '멈춤';
+  else 챗모델표시();
   b.classList.toggle('stop', Boolean(챗끊개));
   document.querySelectorAll('#chatChips button').forEach(x => { x.disabled = Boolean(챗끊개); });
   document.getElementById('chatModel').disabled = Boolean(챗끊개);   // 답을 쓰는 동안은 모델을 못 바꾼다
@@ -13651,7 +13652,7 @@ const demoEl=id=>document.getElementById(id);
 // 환자 자료가 바뀐 뒤에는 마지막 규칙 답변도 동일한 판단 흐름으로 갱신한다.
 function demoRefreshAnswers(p){
   const t=챗대화.at(-1);
-  if (!t?.찾은?.흐름?.length || t.답!==t.찾은.대신답) return;
+  if (t?.찾은?.대화 || !t?.찾은?.흐름?.length || t.답!==t.찾은.대신답) return;
   const next=C.찾기(t.질문,판정자료(),{환자:p,가릴사람:PATIENTS,앞:챗대화.at(-2)?.찾은?.읽은});
   if (JSON.stringify(t.찾은.흐름)===JSON.stringify(next.흐름) && t.답===next.대신답) return;
   t.찾은=next;
