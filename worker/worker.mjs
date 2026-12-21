@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { allowedOrigin, gate, codes, MODEL, requestReview, checkConnection, EFFORT, ReviewFailure } from './review.mjs';
+import { allowedOrigin, gate, chatBody, requestChat, codes, MODEL, requestReview, checkConnection, EFFORT, ReviewFailure } from './review.mjs';
 import { notes, terms } from './fixtures.mjs';
 
 // Isolate GPT attempts and results from the previous provider's 'contest' object.
@@ -11,6 +11,7 @@ export default {
     const headers={'Cache-Control':'no-store', 'Vary':'Origin','X-Content-Type-Options':'nosniff'};
     if (request.headers.get('Origin')===allowedOrigin) {
       headers['Access-Control-Allow-Origin']=allowedOrigin;
+      headers['Access-Control-Allow-Headers']='Content-Type';
       headers['Access-Control-Allow-Methods']='POST, OPTIONS';
     }
     const configured=!!env.GPT_API_KEY?.trim();
@@ -43,6 +44,18 @@ export default {
     if (status!==200) return new Response(null,{status,headers});
     const code=url.pathname.slice(-1);
     if (!configured) return Response.json({error:'disabled'},{status:503,headers});
+    if (url.pathname.startsWith('/api/chat/')) {
+      let data;
+      try { data=await chatBody(request); }
+      catch(e) { return Response.json({error:'request'},{status:e?.kind==='too_large'?413:400,headers}); }
+      try {
+        const answer=await requestChat(env.GPT_API_KEY,data);
+        return Response.json({code,model:MODEL,answer},{headers});
+      } catch(e) {
+        const error=e instanceof ReviewFailure ? e.kind : 'offline';
+        return Response.json({error},{status:error==='rate'?429:503,headers});
+      }
+    }
     try {
       const result=await instanceFor(env).review(code);
       if (result.retryAfter>0) headers['Retry-After']=String(result.retryAfter);

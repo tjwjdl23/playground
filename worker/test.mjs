@@ -223,3 +223,72 @@ test('모델 정보 조회 성공과 분석 요청 실패를 분리해 표시한
     assert.equal(state.cause,'model');
   } finally {await mf.dispose()}
 });
+
+const demoQuestion={question:'천식이 아닌데 PU를 봐야 해?',previous:'CXR 이상이야?',context:'가상 병력 COPD, CXR 양측 과팽창'};
+function chat(mf,data=demoQuestion,path='b',extra={}) {
+  return mf.dispatchFetch('https://demo.invalid/api/chat/'+path,{
+    method:'POST',headers:{Origin:allowedOrigin,'Content-Type':'application/json'},
+    body:JSON.stringify(data),...extra
+  });
+}
+test('가상 사례 챗봇은 질문 및 판정 근거를 별도 요청하고 모델과 역할은 서버에서 고정한다',async()=>{
+  const calls=[];
+  const answer='천식이 없어도 COPD 기저력이 있습니다.';
+  const mf=runtime('test-key',async req=>{
+    calls.push({url:req.url,auth:req.headers.get('Authorization'),data:await req.json()});
+    return Response.json({choices:[{finish_reason:'stop',message:{content:answer}}]});
+  });
+  try {
+    const pre=await chat(mf,{},'a',{method:'OPTIONS',body:undefined});
+    assert.equal(pre.status,204);
+    assert.equal(pre.headers.get('Access-Control-Allow-Headers'),'Content-Type');
+    for(const code of 'abcdeb'){
+      const res=await chat(mf,demoQuestion,code);
+      assert.equal(res.status,200);
+      assert.equal(res.headers.get('Cache-Control'),'no-store');
+      assert.equal(res.headers.get('Access-Control-Allow-Origin'),allowedOrigin);
+      assert.deepEqual(await res.json(),{model:'gpt-5.4-nano',code,answer});
+    }
+    assert.equal(calls.length,6);
+    const {url,auth,data}=calls[0];
+    assert.equal(url,'https://api.openai.com/v1/chat/completions');
+    assert.equal(auth,'Bearer test-key');
+    assert.equal(data.model,'gpt-5.4-nano');
+    assert.equal(data.store,false);
+    assert.equal(data.reasoning_effort,'none');
+    assert.ok(data.max_completion_tokens<=450);
+    assert.deepEqual(data.messages.map(m=>m.role),['developer','user']);
+    assert.deepEqual(JSON.parse(data.messages[1].content),demoQuestion);
+    const status=await (await mf.dispatchFetch('https://demo.invalid/api/status/b')).json();
+    assert.equal(status.state,'unused');
+  } finally {await mf.dispose()}
+});
+test('챗봇 요청 범위, 형식, 식별정보 필터 검사 후에만 외부로 전송한다',async()=>{
+  let calls=0;
+  const mf=runtime('test',async()=>{calls++;return Response.json({})});
+  try {
+    for(const invalid of [null,{question:undefined}, {role:'developer'}, {question:' '},{context:'abc@example.org'},
+      {previous:'전화 010-1234-5678'},{question:'12345678'},{question:'가'.repeat(501)},
+      {previous:'x'.repeat(301)},{context:'x'.repeat(3601)},{model:'other'},{context:42}]) {
+      const res=await chat(mf,invalid===null?null:{...demoQuestion,...invalid});
+      assert.equal(res.status,400);
+    }
+    assert.equal((await chat(mf,{},'b',{body:'bad'})).status,400);
+    assert.equal((await chat(mf,{},'b',{body:'x'.repeat(19000)})).status,413);
+    assert.equal((await chat(mf,{},'b',{headers:{Origin:'https://other.invalid'}})).status,403);
+    assert.equal((await chat(mf,{},'f')).status,404);
+    assert.equal((await chat(mf,{},'a?query=123')).status,404);
+    assert.equal((await chat(mf,{},'a',{method:'GET',body:undefined})).status,405);
+    assert.equal(calls,0);
+  } finally {await mf.dispose()}
+});
+test('챗봇 응답이 잘리거나 제공자가 요청을 거절하면 오류 원문을 숨긴다',async()=>{
+  let n=0;
+  const mf=runtime('test-key',async()=>n++===0
+    ? Response.json({choices:[{finish_reason:'length',message:{content:'partial'}}]})
+    : Response.json({error:{message:'provider detail'}},{status:401}));
+  try {
+    assert.deepEqual(await (await chat(mf)).json(),{error:'incomplete'});
+    assert.deepEqual(await (await chat(mf)).json(),{error:'auth'});
+  } finally {await mf.dispose()}
+});
